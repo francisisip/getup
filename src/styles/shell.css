@@ -5,6 +5,13 @@
   line-height: 1;
   text-transform: lowercase;
 }
+.wordmark a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  color: inherit;
+  text-decoration: none;
+}
 .masthead {
   display: flex;
   align-items: center;

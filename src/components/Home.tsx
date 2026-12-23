@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type MouseEvent } from 'react'
 import { APP_NAME, IS_PREVIEW, OCCASIONS } from '../config'
 import type { Closet } from '../hooks/useCloset'
 import { PAGES, usePage } from '../hooks/usePage'
@@ -33,6 +33,8 @@ const PRIMARY = { closet: 'Add clothes', outfits: 'New outfit', calendar: 'Log t
 export function Home({ closet, email }: { closet: Closet; email?: string }) {
   const { items, outfits, wears, passes, outfitsNote, change } = closet
   const [page, go] = usePage()
+  /** Goes up each time the name is clicked, which starts the closet over without filters. */
+  const [visit, setVisit] = useState(0)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [making, setMaking] = useState<Making | null>(null)
   const [day, setDay] = useState('')
@@ -54,6 +56,13 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
   const outfit = panel?.kind === 'outfit' ? outfits.find((o) => o.id === panel.id) : undefined
   const withItem = item ? outfits.filter((o) => o.pieces.some((p) => p.item_id === item.id)) : []
 
+  const goHome = (e: MouseEvent) => {
+    // Opening it in a new tab should still work.
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return
+    e.preventDefault()
+    setVisit((n) => n + 1)
+    go('closet')
+  }
   const canStart = page === 'closet' || (!outfitsNote && (page === 'calendar' || items.length > 0))
   const start = () => {
     if (page === 'closet') setPanel({ kind: 'add' })
@@ -71,7 +80,11 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
   return (
     <>
       <header className="masthead">
-        <h1 className="wordmark">{APP_NAME}</h1>
+        <h1 className="wordmark">
+          <a href={location.pathname} aria-label={`${APP_NAME}, go to your closet`} onClick={goHome}>
+            {APP_NAME}
+          </a>
+        </h1>
         <div className="bar">
           <nav className="pages" aria-label="Pages">
             {PAGES.map(({ id, label }) => (
@@ -102,7 +115,7 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
 
       <main className="page">
         {page === 'closet' && (
-          <ClosetView items={items} worn={worn} onOpen={(id) => setPanel({ kind: 'item', id })} />
+          <ClosetView key={visit} items={items} worn={worn} onOpen={(id) => setPanel({ kind: 'item', id })} />
         )}
         {page !== 'closet' && outfitsNote && (
           <section className="blank">
