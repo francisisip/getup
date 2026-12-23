@@ -188,12 +188,12 @@ export function recentlyWorn(wears: Wear[], days = 7) {
 }
 
 /** "Worn twice, last on Monday, December 21" */
-export function wornLine(days: string[]) {
+export function wornLine(days: string[], format?: Intl.DateTimeFormatOptions) {
   const past = days.filter((d) => d <= today()).sort()
   if (!past.length) return 'Not worn yet'
   const times = past.length === 1 ? 'once' : past.length === 2 ? 'twice' : `${past.length} times`
   const last = past[past.length - 1]
-  return `Worn ${times}, last ${last === today() ? 'today' : `on ${readDay(last)}`}`
+  return `Worn ${times}, last ${last === today() ? 'today' : `on ${readDay(last, format)}`}`
 }
 
 /** A starting name such as "White tee and dark jeans". */
