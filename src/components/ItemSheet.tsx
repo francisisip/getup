@@ -11,12 +11,13 @@ import { Sheet } from './Sheet'
 const detailsOf = ({ name, category, brand, colors, pattern, material, tags, occasions, notes }: Item): Details =>
   ({ name, category, brand, colors, pattern, material, tags, occasions, notes })
 
-export function ItemSheet({ item, known, worn, inOutfits, onMix, onChanged, onRemoved, onClose }: {
+export function ItemSheet({ item, known, worn, inOutfits, onMix, onStyle, onChanged, onRemoved, onClose }: {
   item: Item; known: Known
   /** For example "Worn twice, last on Monday". */
   worn: string
   inOutfits: number
   onMix?: () => void
+  onStyle?: () => void
   onChanged: (i: Item) => void; onRemoved: (i: Item) => void; onClose: () => void
 }) {
   const store = useStore()
@@ -73,6 +74,7 @@ export function ItemSheet({ item, known, worn, inOutfits, onMix, onChanged, onRe
           </label>
           <p>{worn}.</p>
           {onMix && !changed && <button type="button" className="button dark" onClick={onMix}>Make an outfit with this</button>}
+          {onStyle && !changed && <button type="button" className="quiet" onClick={onStyle}>Ask the stylist about it</button>}
         </div>
         <DetailsForm value={form} known={known} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
       </div>

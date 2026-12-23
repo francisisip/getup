@@ -6,7 +6,7 @@ import { SignIn } from './components/SignIn'
 import { HAS_CLOUD, IS_PREVIEW } from './config'
 import { deviceStore } from './store/device'
 import { NeedsUpdate, cloudStore, supabase } from './store/supabase'
-import type { Item, Outfit, Store, Wear } from './types'
+import type { Item, Outfit, Pass, Store, Wear } from './types'
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(HAS_CLOUD ? undefined : null)
@@ -14,6 +14,7 @@ export function App() {
   const [items, setItems] = useState<Item[]>()
   const [outfits, setOutfits] = useState<Outfit[]>([])
   const [wears, setWears] = useState<Wear[]>([])
+  const [passes, setPasses] = useState<Pass[]>([])
   const [outfitsNote, setOutfitsNote] = useState('')
   const [error, setError] = useState('')
   const userId = session?.user.id
@@ -46,6 +47,8 @@ export function App() {
           ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
           : 'They could not be loaded. Check your internet and reload this page.')
       }
+      // Only a memory aid for the stylist, so the app is fine without it.
+      setPasses(await store.passes().catch(() => []))
       setItems(all)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown problem')
@@ -61,7 +64,7 @@ export function App() {
   return (
     <StoreContext.Provider value={store}>
       <Home items={items} setItems={(fn) => setItems((all) => fn(all ?? []))} outfits={outfits} setOutfits={setOutfits}
-        wears={wears} setWears={setWears} outfitsNote={outfitsNote} email={session?.user.email} />
+        wears={wears} setWears={setWears} passes={passes} setPasses={setPasses} outfitsNote={outfitsNote} email={session?.user.email} />
     </StoreContext.Provider>
   )
 }

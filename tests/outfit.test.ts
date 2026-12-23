@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { CategoryId } from '../src/config'
 import { HEIGHT, arrange, dayOf, fuss, neighbor, recentlyWorn, shuffle, suggestName, wear, type Placed } from '../src/lib/outfit'
+import { askFor, ideasFrom, keyOf } from '../src/lib/stylist'
 import type { Item } from '../src/types'
 
 let n = 0
@@ -92,4 +93,24 @@ test('names and days', () => {
   const now = new Date()
   const w = (ago: number, id: string) => ({ id, created_at: '', outfit_id: null, name: '', day: dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago)), pieces: [{ item_id: id, x: 0, y: 0, w: 1, z: 1 }] })
   expect([...recentlyWorn([w(1, 'near'), w(20, 'far'), w(-3, 'planned')])]).toEqual(['near'])
+})
+
+const nothing = { outfits: [], passes: [], wears: [], seen: [] }
+test('the stylist gets words, not laundry, and must-have pieces come first', () => {
+  const [a, b, c] = [make('top', { name: 'Tee | odd\nname' }), make('bottom', { in_laundry: true }), make('dress', { in_laundry: true })]
+  const { pool, body } = askFor(' Date ', [a, b, c], [c], { ...nothing, passes: [{ id: '', created_at: '', item_ids: [a.id, 'deleted'], reason: 'Too formal' }] })
+  expect(pool).toEqual([c, a])
+  expect(body.must).toEqual([1])
+  expect(body.pieces[1].split(' | ')).toHaveLength(8)
+  expect(body.passed).toEqual([{ pieces: [2], reason: 'Too formal' }])
+  expect(JSON.stringify(body)).not.toMatch(/path|blob|http/)
+})
+test('suggestions follow the outfit rules, keep must-haves and never repeat', () => {
+  const pool = [make('dress'), make('top'), make('bottom'), make('shoes')]
+  const [dress, top, bottom, shoes] = pool
+  const say = (...pieces: number[]) => ({ name: 'n', why: 'w', pieces })
+  const ideas = ideasFrom([say(1, 2, 3, 4), say(3, 2, 4), say(4, 2, 3), say(4), say(99)], pool, [], new Set())
+  expect(ideas.map((i) => keyOf(i.items))).toEqual([keyOf([top, bottom, shoes])])
+  expect(ideasFrom([say(2, 3, 4)], pool, [dress], new Set())[0].items).toEqual([shoes, dress])
+  expect(ideasFrom([say(2, 3)], pool, [], new Set([keyOf([bottom, top])]))).toEqual([])
 })

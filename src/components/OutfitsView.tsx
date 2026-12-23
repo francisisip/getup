@@ -10,7 +10,7 @@ export function OutfitsView({ outfits, items, onOpen }: { outfits: Outfit[]; ite
     <section className="empty">
       <div className="empty-flat"><i /><i /><i /></div>
       <h2>No outfits yet</h2>
-      <p>{items.size ? 'Pick pieces yourself, or shuffle until something looks good.' : 'Add a few clothes first, then mix them here.'}</p>
+      <p>{items.size ? 'Pick pieces yourself, shuffle, or ask the stylist.' : 'Add a few clothes first, then mix them here.'}</p>
     </section>
   )
   return (

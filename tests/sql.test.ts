@@ -29,7 +29,8 @@ beforeAll(async () => {
   const schema = readFileSync('supabase/schema.sql', 'utf8')
   await db.exec(schema)
   const outfits = readFileSync('supabase/outfits.sql', 'utf8')
-  for (const sql of [outfits, schema, outfits]) await db.exec(sql) // Running them twice must be harmless.
+  const stylist = readFileSync('supabase/stylist.sql', 'utf8')
+  for (const sql of [outfits, stylist, schema, outfits, stylist]) await db.exec(sql) // Running them twice must be harmless.
 })
 
 const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', 'x') returning user_id`
@@ -85,4 +86,13 @@ test('deleting an outfit keeps the days it was worn', async () => {
 })
 test('an outfit needs at least one piece', async () => {
   await expect(as('authenticated', A, `insert into public.outfits (name, pieces) values ('Empty', '[]')`)).rejects.toThrow(/check constraint/)
+})
+test('turned-down suggestions are private, and stylist requests are counted', async () => {
+  await as('authenticated', A, `insert into public.passes (item_ids, reason) values (array['${A}']::uuid[], 'Too formal')`)
+  expect(await as('authenticated', A, 'select reason from public.passes')).toHaveLength(1)
+  expect(await as('authenticated', B, 'select reason from public.passes')).toHaveLength(0)
+  await expect(as('anon', null, 'select * from public.passes')).rejects.toThrow(/permission denied/)
+  expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: true }])
+  expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: false }])
+  await expect(as('authenticated', A, `select public.use_ai('anything', 1)`)).rejects.toThrow(/check constraint/)
 })

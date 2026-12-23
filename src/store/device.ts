@@ -1,12 +1,12 @@
-import type { Item, Outfit, Store, Wear } from '../types'
+import type { Item, Outfit, Pass, Store, Wear } from '../types'
 
 /** Saves to this browser only. Used until Supabase is connected, and for the preview. */
 const open = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('closet', 2)
+    const req = indexedDB.open('closet', 3)
     req.onupgradeneeded = () => {
       const has = req.result.objectStoreNames
-      for (const name of ['items', 'outfits', 'wears']) if (!has.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' })
+      for (const name of ['items', 'outfits', 'wears', 'passes']) if (!has.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' })
       if (!has.contains('files')) req.result.createObjectStore('files')
     }
     req.onblocked = () => reject(new Error('Close other tabs with this app open.'))
@@ -15,13 +15,13 @@ const open = () =>
   })
 
 /** Safari has trouble storing Blobs in IndexedDB, so files are kept as bytes. */
-type Table = 'items' | 'files' | 'outfits' | 'wears'
+type Table = 'items' | 'files' | 'outfits' | 'wears' | 'passes'
 interface Saved { type: string; bytes: ArrayBuffer }
 
 export async function deviceStore(): Promise<Store> {
   // A blocked database (private tabs, some previews) falls back to memory.
   const db = await open().catch(() => null)
-  const memory: Record<Table, Map<string, unknown>> = { items: new Map(), files: new Map(), outfits: new Map(), wears: new Map() }
+  const memory: Record<Table, Map<string, unknown>> = { items: new Map(), files: new Map(), outfits: new Map(), wears: new Map(), passes: new Map() }
 
   const run = <T>(name: Table, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) =>
     new Promise<T>((resolve, reject) => {
@@ -69,6 +69,12 @@ export async function deviceStore(): Promise<Store> {
       return next
     },
     removeWear: (id) => del('wears', id),
+    passes: async () => (await everything<Pass>('passes')).slice(0, 20),
+    async addPass(item_ids, reason) {
+      const next: Pass = { ...stamp(), item_ids, reason }
+      await put('passes', next.id, next)
+      return next
+    },
 
     list: () => everything<Item>('items'),
     async create(details, images) {

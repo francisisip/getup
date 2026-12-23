@@ -32,3 +32,8 @@ export async function describe(photo: Blob): Promise<Partial<Details>> {
   const res = await post('/api/tag', await resize(photo, 768, 'image/jpeg', 0.8))
   return res.json()
 }
+
+export async function suggest(body: object): Promise<{ name: string; why: string; pieces: number[] }[]> {
+  const res = await post('/api/style', new Blob([JSON.stringify(body)], { type: 'application/json' }))
+  return (await res.json()).outfits
+}

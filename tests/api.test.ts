@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { POST as iron } from '../api/iron'
 import { GET as keepalive } from '../api/keepalive'
+import { POST as style, prompt, read } from '../api/style'
 import { POST as tag } from '../api/tag'
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])
@@ -72,4 +73,40 @@ test('naming survives an empty answer', async () => {
 test('only Vercel can call the daily check-in', async () => {
   expect((await keepalive(new Request('https://app.test'))).status).toBe(401)
   expect((await keepalive(new Request('https://app.test', { headers: { authorization: 'Bearer cron' } }))).status).toBe(200)
+})
+
+const wish = (body: unknown) => new Request('https://app.test/api/style', { method: 'POST', body: JSON.stringify(body), headers: { authorization: 'Bearer me', 'content-type': 'application/json' } })
+const says = (outfits: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: JSON.stringify({ outfits }) }] } }] })
+const closet = ['top | White tee', 'bottom | Jeans', 'shoes | Loafers']
+
+test('the stylist only returns pieces that exist', async () => {
+  provider = () => says([{ name: ' Easy ', why: 'Works.', pieces: [1, 2, 2, 99, 'x'] }, { name: 'Ghost', why: '', pieces: [50] }])
+  const res = await style(wish({ wish: 'Dinner', pieces: closet, must: [1, 77] }))
+  expect(await res.json()).toEqual({ outfits: [{ name: 'Easy', why: 'Works.', pieces: [1, 2] }] })
+  const sent = JSON.parse(calls[1].init.body as string).contents[0].parts[0].text
+  expect(sent).toContain('1 | top | White tee')
+  expect(sent).toContain('must include piece 1.')
+})
+test('a busy or retired model hands over to the next one', async () => {
+  let n = 0
+  provider = () => (++n < 3 ? Response.json({}, { status: n === 1 ? 404 : 429 }) : says([{ name: 'A', why: 'b', pieces: [1, 2] }]))
+  expect((await style(wish({ pieces: closet }))).status).toBe(200)
+  expect(new Set(calls.slice(1).map((c) => c.url)).size).toBe(3)
+})
+test('stylist problems get clear messages', async () => {
+  provider = () => Response.json({}, { status: 429 })
+  expect(await (await style(wish({ pieces: closet }))).json()).toEqual({ message: expect.stringMatching(/used up for now/) })
+  expect((await style(wish({ pieces: ['one'] }))).status).toBe(400)
+  expect((await style(new Request('https://app.test', { method: 'POST', body: '{}' }))).status).toBe(401)
+  allowed = false
+  calls.length = 0
+  expect((await style(wish({ pieces: closet }))).status).toBe(429)
+  expect(calls).toHaveLength(1)
+})
+test('strange stylist requests are cut down to size', () => {
+  const a = read({ wish: 'x'.repeat(999), pieces: Array(999).fill('top | a\nb'), liked: [[1, 1, 2], 'no', [9999]], passed: [{ pieces: [3], reason: 5 }, null] })
+  expect([a.wish.length, a.pieces.length, a.pieces[0]]).toEqual([300, 400, 'top | a b'])
+  expect(a.liked).toEqual([[1, 2]])
+  expect(a.passed).toEqual([{ pieces: [3], reason: '' }])
+  expect(prompt(read({}))).toContain('Something nice for an ordinary day.')
 })

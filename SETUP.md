@@ -8,7 +8,7 @@ Create an empty **private** repository and put this folder in it.
 
 ## 2. Supabase (login, database, photos)
 1. Make a project at supabase.com. Pick the region closest to you.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql`.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql` and `supabase/stylist.sql`, in that order.
 3. Under **Authentication > Sign In / Providers**, turn **off** "Allow new users to sign up".
    This matters: with it on, strangers could make accounts and use up your storage.
 4. Under **Authentication > Users**, choose **Add user > Create new user**. Enter your email and a password, and keep "Auto Confirm User" ticked. Add friends the same way. They can change their password inside the app.
@@ -33,11 +33,11 @@ The closet works now, without AI. After adding or changing a variable, redeploy 
 
 The free daily allowance is shared by everyone in the app. Each person is limited to 30 ironings a day (`DAILY_IRON_LIMIT`).
 
-## 5. Google AI Studio (names and tags)
+## 5. Google AI Studio (names, tags and the stylist)
 1. At aistudio.google.com, create an API key. Leave billing off.
 2. Add `GEMINI_API_KEY` in Vercel, then redeploy.
 
-On the free tier Google may use what you send to improve its products. Only photos of clothes are sent. Keep faces and anything private out of the frame.
+On the free tier Google may use what you send to improve its products. Photos of clothes are sent for naming. The stylist gets only written descriptions of your clothes, and what you type to it. Keep faces and anything private out of the frame.
 
 ## 6. On your iPhone
 Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add to Home Screen**. That's optional.
@@ -47,11 +47,12 @@ Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add
 - **Rough edges:** use a plain background in a different color. Or, in the iPhone Photos app, press and hold the clothing and save the cut-out, then add that picture.
 - **"Ironing did not work":** Vercel > your project > **Logs** shows Cloudflare's reason.
 - **"Outfits aren't ready yet":** run `supabase/outfits.sql` in Supabase's SQL Editor, then reload.
+- **"The database needs an update":** run the file it names in Supabase's SQL Editor.
 - **The project was paused:** open Supabase and press restore. The daily check-in in `vercel.json` should prevent it.
 
 ## For later changes
 - App name: `src/config.ts`, `index.html` and `public/manifest.webmanifest`.
 - Types and occasions: `src/config.ts`. A new type also has to be added to `api/tag.ts` and `supabase/schema.sql`.
-- Other AI models: set `IRON_MODEL` or `TAG_MODEL` in Vercel.
+- Other AI models: set `IRON_MODEL`, `TAG_MODEL` or `STYLE_MODEL` in Vercel.
 - Run it locally with `npm install` and `npm run dev`. The `/api` functions need `npx vercel dev`. Run tests with `npm test`.
 - The background remover (`@imgly/background-removal`) is under the AGPL license: anyone who uses your site may ask for its source code, so share the repository with friends if they want it.

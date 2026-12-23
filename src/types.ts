@@ -39,6 +39,9 @@ export interface Outfit extends OutfitDraft { id: string; created_at: string }
 export interface WearDraft { day: string; outfit_id: string | null; name: string; pieces: Spot[] }
 export interface Wear extends WearDraft { id: string; created_at: string }
 
+/** A suggestion that was turned down. */
+export interface Pass { id: string; item_ids: string[]; reason: string; created_at: string }
+
 export interface Store {
   outfits(): Promise<Outfit[]>
   saveOutfit(draft: OutfitDraft, id?: string): Promise<Outfit>
@@ -46,6 +49,9 @@ export interface Store {
   wears(): Promise<Wear[]>
   addWear(draft: WearDraft): Promise<Wear>
   removeWear(id: string): Promise<void>
+  /** The most recent ones only. */
+  passes(): Promise<Pass[]>
+  addPass(item_ids: string[], reason: string): Promise<Pass>
 
   list(): Promise<Item[]>
   create(details: Details, images: NewImages): Promise<Item>

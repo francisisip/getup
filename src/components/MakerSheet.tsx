@@ -9,12 +9,14 @@ import { OutfitPicture, useRatios } from './OutfitPicture'
 import { Pic, useStore } from './Pic'
 import { Sheet } from './Sheet'
 
-export function MakerSheet({ items, wears, outfit, around, knownOccasions, onSaved, onWorn, onClose }: {
+export function MakerSheet({ items, wears, outfit, around, idea, knownOccasions, onSaved, onWorn, onClose }: {
   items: Item[]; wears: Wear[]
   /** Set when changing a saved outfit. */
   outfit?: Outfit
   /** Set when building around one piece. */
   around?: Item
+  /** Set when starting from the stylist's suggestion. */
+  idea?: { items: Item[]; name: string }
   knownOccasions: string[]
   onSaved: (o: Outfit) => void; onWorn: (w: Wear) => void; onClose: () => void
 }) {
@@ -23,6 +25,7 @@ export function MakerSheet({ items, wears, outfit, around, knownOccasions, onSav
   const recent = useMemo(() => recentlyWorn(wears), [wears])
   const [placed, setPlaced] = useState<Placed[]>(() => {
     if (outfit) return outfit.pieces.flatMap(({ item_id, ...moved }) => (byId.has(item_id) ? [{ item: byId.get(item_id)!, moved }] : []))
+    if (idea) return idea.items.map((item) => ({ item }))
     return around ? [{ item: around, locked: true }] : []
   })
   const used = CATEGORIES.filter((c) => items.some((i) => i.category === c.id))
@@ -34,7 +37,7 @@ export function MakerSheet({ items, wears, outfit, around, knownOccasions, onSav
   const [occasion, setOccasion] = useState('')
   const [note, setNote] = useState('')
   const [step, setStep] = useState<'make' | 'name'>('make')
-  const [name, setName] = useState(outfit?.name ?? '')
+  const [name, setName] = useState(outfit?.name ?? idea?.name ?? '')
   const [occasions, setOccasions] = useState(outfit?.occasions ?? [])
   const [wearing, setWearing] = useState(false)
   const [asking, setAsking] = useState(false)

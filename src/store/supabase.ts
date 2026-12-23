@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { HAS_CLOUD, SUPABASE_KEY, SUPABASE_URL } from '../config'
-import type { Item, Outfit, Store, Wear } from '../types'
+import type { Item, Outfit, Pass, Store, Wear } from '../types'
 
 export const supabase: SupabaseClient | null = HAS_CLOUD ? createClient(SUPABASE_URL!, SUPABASE_KEY!) : null
 
@@ -70,6 +70,9 @@ export function cloudStore(client: SupabaseClient, userId: string): Store {
     wears: () => everything<Wear>('wears', 'day'),
     async addWear(draft) { return must<Wear>(await client.from('wears').insert(draft).select().single()) },
     async removeWear(id) { must(await client.from('wears').delete().eq('id', id).select()) },
+
+    async passes() { return must<Pass[]>(await client.from('passes').select('*').order('created_at', { ascending: false }).limit(20)) },
+    async addPass(item_ids, reason) { return must<Pass>(await client.from('passes').insert({ item_ids, reason }).select().single()) },
 
     async list() {
       const all = await everything<Item>('items', 'created_at')
