@@ -59,7 +59,7 @@ Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add
 
 ## For later changes
 
-- App name: `src/config.ts`, `index.html` and `public/manifest.webmanifest`.
+- App name: `src/config.ts`, `index.html` and `public/manifest.webmanifest`. Colors: `src/styles/tokens.css`.
 - Types and occasions: `shared/catalog.ts`. A new type also has to be added to `supabase/schema.sql`.
 - Other AI models: set `IRON_MODEL`, `TAG_MODEL`, `STYLE_MODEL` or `MANNEQUIN_MODEL` in Vercel.
 - Run it locally with `npm install` and `npm run dev`. The `/api` functions need `npx vercel dev`. Run tests with `npm test`.
