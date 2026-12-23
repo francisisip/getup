@@ -30,7 +30,8 @@ beforeAll(async () => {
   await db.exec(schema)
   const outfits = readFileSync('supabase/outfits.sql', 'utf8')
   const stylist = readFileSync('supabase/stylist.sql', 'utf8')
-  for (const sql of [outfits, stylist, schema, outfits, stylist]) await db.exec(sql) // Running them twice must be harmless.
+  const mannequin = readFileSync('supabase/mannequin.sql', 'utf8')
+  for (const sql of [outfits, stylist, mannequin, schema, outfits, stylist, mannequin]) await db.exec(sql) // Running them twice must be harmless.
 })
 
 const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', 'x') returning user_id`
@@ -95,4 +96,11 @@ test('turned-down suggestions are private, and stylist requests are counted', as
   expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: true }])
   expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: false }])
   await expect(as('authenticated', A, `select public.use_ai('anything', 1)`)).rejects.toThrow(/check constraint/)
+})
+test('an outfit can keep its mannequin picture', async () => {
+  const [o] = await as('authenticated', A, `insert into public.outfits (name, pieces) values ('Date', ${spot}) returning id, model_path`)
+  expect(o.model_path).toBeNull()
+  expect(await as('authenticated', A, `update public.outfits set model_path = '${A}/m.jpg', model_key = 'x' where id = '${o.id}' returning model_key`)).toEqual([{ model_key: 'x' }])
+  expect(await as('authenticated', B, `update public.outfits set model_path = null returning id`)).toHaveLength(0)
+  expect(await as('authenticated', A, `select public.use_ai('model', 1) as ok`)).toEqual([{ ok: true }])
 })

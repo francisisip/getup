@@ -24,3 +24,8 @@ export const Rail = () => <svg {...base}><path d="M3 5h18M12 5v3M12 8c-1 1.500-7
 export const Looks = () => <svg {...base}><path d="M8 4l-4 3 1.500 3L7 9v5h10V9l1.500 1L20 7l-4-3c-1 2-7 2-8 0zM8 17l-.500 3.500h3.500L12 18l1 2.500h3.500L16 17" /></svg>
 export const Days = () => <svg {...base}><rect x="4" y="6" width="16" height="14" rx="1.500" /><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4" /></svg>
 export const Spark = () => <svg {...base}><path d="M11 4l1.700 5.300L18 11l-5.300 1.700L11 18l-1.700-5.300L4 11l5.300-1.700zM18.500 15.500v5M16 18h5" /></svg>
+export const Mannequin = () => (
+  <svg className="mannequin" viewBox="0 0 60 130" fill="currentColor" aria-hidden="true">
+    <ellipse cx="30" cy="11" rx="7.500" ry="9.500" /><path d="M27 19h6v5c9 1 13 4 14 11l3 27c.300 3-3.500 3.500-4 .500L42 41l-2 21c5 20 3 42 0 63h-7l-3-52-3 52h-7c-3-21-5-43 0-63l-2-21-4 21.500c-.500 3-4.300 2.500-4-.500l3-27c1-7 5-10 14-11z" />
+  </svg>
+)

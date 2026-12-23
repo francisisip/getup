@@ -61,7 +61,16 @@ export async function deviceStore(): Promise<Store> {
       await put('outfits', next.id, next)
       return next
     },
-    removeOutfit: (id) => del('outfits', id),
+    async removeOutfit(o) {
+      await del('outfits', o.id)
+      if (o.model_path) await del('files', o.model_path)
+    },
+    async setModel(o, picture, key) {
+      const next = { ...o, model_path: await saveFile(picture), model_key: key }
+      await put('outfits', o.id, next)
+      if (o.model_path) await del('files', o.model_path)
+      return next
+    },
     wears: () => everything<Wear>('wears'),
     async addWear(draft) {
       const next: Wear = { ...stamp(), ...draft }

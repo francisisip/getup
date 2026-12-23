@@ -34,7 +34,13 @@ export interface NewImages {
 export interface Spot { item_id: string; x: number; y: number; w: number; z: number }
 
 export interface OutfitDraft { name: string; occasions: string[]; pieces: Spot[] }
-export interface Outfit extends OutfitDraft { id: string; created_at: string }
+export interface Outfit extends OutfitDraft {
+  id: string
+  created_at: string
+  /** The mannequin picture, and which pieces it shows. */
+  model_path?: string | null
+  model_key?: string | null
+}
 
 export interface WearDraft { day: string; outfit_id: string | null; name: string; pieces: Spot[] }
 export interface Wear extends WearDraft { id: string; created_at: string }
@@ -45,7 +51,9 @@ export interface Pass { id: string; item_ids: string[]; reason: string; created_
 export interface Store {
   outfits(): Promise<Outfit[]>
   saveOutfit(draft: OutfitDraft, id?: string): Promise<Outfit>
-  removeOutfit(id: string): Promise<void>
+  removeOutfit(outfit: Outfit): Promise<void>
+  /** Saves a mannequin picture on an outfit, replacing the old one. */
+  setModel(outfit: Outfit, picture: Blob, key: string): Promise<Outfit>
   wears(): Promise<Wear[]>
   addWear(draft: WearDraft): Promise<Wear>
   removeWear(id: string): Promise<void>

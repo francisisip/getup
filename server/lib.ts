@@ -5,7 +5,7 @@ export const fail = (status: number, message: string) => Response.json({ message
 
 const MAX_BYTES = 3_000_000
 
-const WORDS = { iron: 'ironings', tag: 'descriptions', style: 'stylist requests' }
+const WORDS = { iron: 'ironings', tag: 'descriptions', style: 'stylist requests', model: 'mannequin pictures' }
 
 /** Checks who is asking and counts it against their daily limit. Returns a refusal, or null to go ahead. */
 export async function gate(req: Request, kind: keyof typeof WORDS, limit: number): Promise<Response | null> {
@@ -23,7 +23,7 @@ export async function gate(req: Request, kind: keyof typeof WORDS, limit: number
   }).catch(() => null)
   if (!res) return fail(502, 'The database did not answer. Try again in a minute.')
   if (res.status === 401 || res.status === 403) return fail(401, 'Sign in again to use the AI.')
-  if (!res.ok) return fail(502, `The database needs an update. Run supabase/${kind === 'style' ? 'stylist' : 'schema'}.sql in Supabase's SQL Editor.`)
+  if (!res.ok) return fail(502, `The database needs an update. Run supabase/${kind === 'style' || kind === 'model' ? 'stylist' : 'schema'}.sql in Supabase's SQL Editor.`)
   if ((await res.json()) !== true) return fail(429, `You have used today's ${limit} ${WORDS[kind]}. More tomorrow.`)
   return null
 }

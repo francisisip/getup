@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { CategoryId } from '../src/config'
 import { HEIGHT, arrange, dayOf, fuss, neighbor, recentlyWorn, shuffle, suggestName, wear, type Placed } from '../src/lib/outfit'
+import { groups } from '../src/lib/mannequin'
 import { askFor, ideasFrom, keyOf } from '../src/lib/stylist'
 import type { Item } from '../src/types'
 
@@ -113,4 +114,12 @@ test('suggestions follow the outfit rules, keep must-haves and never repeat', ()
   expect(ideas.map((i) => keyOf(i.items))).toEqual([keyOf([top, bottom, shoes])])
   expect(ideasFrom([say(2, 3, 4)], pool, [dress], new Set())[0].items).toEqual([shoes, dress])
   expect(ideasFrom([say(2, 3)], pool, [], new Set([keyOf([bottom, top])]))).toEqual([])
+})
+
+test('the mannequin gets at most four pictures, with nothing left out', () => {
+  const cats = (g: Item[][]) => g.map((x) => x.map((i) => i.category))
+  expect(cats(groups([make('shoes'), make('top'), make('bottom')]))).toEqual([['top'], ['bottom'], ['shoes']])
+  const full = (['hat', 'top', 'layer', 'layer', 'bottom', 'shoes', 'bag', 'accessory'] as CategoryId[]).map((c) => make(c))
+  expect(cats(groups(full))).toEqual([['top'], ['bottom'], ['layer'], ['layer', 'shoes', 'bag', 'hat', 'accessory']])
+  expect(groups(full).flat()).toHaveLength(8)
 })

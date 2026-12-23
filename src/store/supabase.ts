@@ -30,11 +30,11 @@ export const forgetLinks = () => {
   keepLinks()
 }
 
-/** Thrown when the outfits part of the database has not been set up yet. */
+/** Thrown when a table or column the app needs has not been added yet. */
 export class NeedsUpdate extends Error {}
 
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => {
-  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') throw new NeedsUpdate(r.error.message)
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01' || r.error?.code === 'PGRST204') throw new NeedsUpdate(r.error.message)
   if (r.error) throw new Error(r.error.message)
   return r.data as T
 }
@@ -66,7 +66,22 @@ export function cloudStore(client: SupabaseClient, userId: string): Store {
       const table = client.from('outfits')
       return must<Outfit>(await (id ? table.update(row).eq('id', id) : table.insert(row)).select().single())
     },
-    async removeOutfit(id) { must(await client.from('outfits').delete().eq('id', id).select()) },
+    async removeOutfit(o) {
+      must(await client.from('outfits').delete().eq('id', o.id).select())
+      if (o.model_path) await files.remove([o.model_path])
+    },
+    async setModel(o, picture, key) {
+      const model_path = await upload(picture)
+      try {
+        const next = must<Outfit>(await client.from('outfits').update({ model_path, model_key: key }).eq('id', o.id).select().single())
+        if (o.model_path) await files.remove([o.model_path])
+        return next
+      } catch (e) {
+        await files.remove([model_path])
+        if (e instanceof NeedsUpdate) throw new Error("Run supabase/mannequin.sql in Supabase's SQL Editor to keep mannequin pictures.")
+        throw e
+      }
+    },
     wears: () => everything<Wear>('wears', 'day'),
     async addWear(draft) { return must<Wear>(await client.from('wears').insert(draft).select().single()) },
     async removeWear(id) { must(await client.from('wears').delete().eq('id', id).select()) },

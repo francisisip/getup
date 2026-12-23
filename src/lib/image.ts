@@ -53,6 +53,25 @@ export async function pixels(blob: Blob, max = 1100): Promise<Pixels> {
   return x.getImageData(0, 0, c.width, c.height)
 }
 
+/** Places several pieces side by side in one square picture. */
+export async function sheetOf(blobs: Blob[], size: number): Promise<Blob> {
+  const c = canvasOf(size, size)
+  const x = c.getContext('2d')!
+  x.fillStyle = '#c9c9ce'
+  x.fillRect(0, 0, size, size)
+  x.imageSmoothingQuality = 'high'
+  const across = Math.ceil(Math.sqrt(blobs.length))
+  const down = Math.ceil(blobs.length / across)
+  const [w, h] = [size / across, size / down]
+  for (const [i, blob] of blobs.entries()) {
+    const img = await load(blob)
+    const k = Math.min((w * 0.9) / img.naturalWidth, (h * 0.9) / img.naturalHeight)
+    const [iw, ih] = [img.naturalWidth * k, img.naturalHeight * k]
+    x.drawImage(img, (i % across) * w + (w - iw) / 2, Math.floor(i / across) * h + (h - ih) / 2, iw, ih)
+  }
+  return toBlob(c, 'image/jpeg', 0.95)
+}
+
 /** The box around everything that isn't see-through, and how much of the picture it fills. */
 export function bounds({ data, width, height }: Pixels) {
   let x0 = width, y0 = height, x1 = -1, y1 = -1, solid = 0

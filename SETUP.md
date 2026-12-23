@@ -8,7 +8,7 @@ Create an empty **private** repository and put this folder in it.
 
 ## 2. Supabase (login, database, photos)
 1. Make a project at supabase.com. Pick the region closest to you.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql` and `supabase/stylist.sql`, in that order.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql`, `supabase/stylist.sql` and `supabase/mannequin.sql`, in that order.
 3. Under **Authentication > Sign In / Providers**, turn **off** "Allow new users to sign up".
    This matters: with it on, strangers could make accounts and use up your storage.
 4. Under **Authentication > Users**, choose **Add user > Create new user**. Enter your email and a password, and keep "Auto Confirm User" ticked. Add friends the same way. They can change their password inside the app.
@@ -26,12 +26,12 @@ Create an empty **private** repository and put this folder in it.
 
 The closet works now, without AI. After adding or changing a variable, redeploy for it to take effect.
 
-## 4. Cloudflare (ironing)
+## 4. Cloudflare (ironing and mannequin)
 1. Sign up at cloudflare.com and stay on the free Workers plan.
 2. Open **Workers AI > Use REST API**. Create a token there and copy the account ID.
 3. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in Vercel, then redeploy.
 
-The free daily allowance is shared by everyone in the app. Each person is limited to 30 ironings a day (`DAILY_IRON_LIMIT`).
+The free daily allowance is shared by everyone in the app. Each person is limited to 30 ironings (`DAILY_IRON_LIMIT`) and 15 mannequin pictures (`DAILY_MANNEQUIN_LIMIT`) a day.
 
 ## 5. Google AI Studio (names, tags and the stylist)
 1. At aistudio.google.com, create an API key. Leave billing off.
@@ -53,6 +53,6 @@ Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add
 ## For later changes
 - App name: `src/config.ts`, `index.html` and `public/manifest.webmanifest`.
 - Types and occasions: `src/config.ts`. A new type also has to be added to `api/tag.ts` and `supabase/schema.sql`.
-- Other AI models: set `IRON_MODEL`, `TAG_MODEL` or `STYLE_MODEL` in Vercel.
+- Other AI models: set `IRON_MODEL`, `TAG_MODEL`, `STYLE_MODEL` or `MANNEQUIN_MODEL` in Vercel.
 - Run it locally with `npm install` and `npm run dev`. The `/api` functions need `npx vercel dev`. Run tests with `npm test`.
 - The background remover (`@imgly/background-removal`) is under the AGPL license: anyone who uses your site may ask for its source code, so share the repository with friends if they want it.

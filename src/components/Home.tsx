@@ -92,7 +92,7 @@ export function Home({ items, setItems, outfits, setOutfits, wears, setWears, pa
       {outfit && (
         <OutfitSheet key={outfit.id} outfit={outfit} items={byId} wears={wears} onClose={() => setOutfitId('')}
           onEdit={() => { setOutfitId(''); setMaker({ outfit }) }} onPiece={(i) => { setOutfitId(''); setItemId(i.id) }}
-          onWorn={worn} onUnworn={unworn}
+          onWorn={worn} onUnworn={unworn} onPicture={(o) => setOutfits((all) => all.map((x) => (x.id === o.id ? o : x)))}
           onRemoved={() => { setOutfits((all) => all.filter((o) => o.id !== outfit.id)); setWears((all) => all.map((w) => (w.outfit_id === outfit.id ? { ...w, outfit_id: null } : w))); say(`${outfit.name} deleted`) }} />
       )}
       {item && (

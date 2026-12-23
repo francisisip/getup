@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { POST as iron } from '../api/iron'
 import { GET as keepalive } from '../api/keepalive'
+import { POST as mannequin, prompt as dressPrompt, readPlan } from '../api/mannequin'
 import { POST as style, prompt, read } from '../api/style'
 import { POST as tag } from '../api/tag'
 
@@ -109,4 +110,33 @@ test('strange stylist requests are cut down to size', () => {
   expect(a.liked).toEqual([[1, 2]])
   expect(a.passed).toEqual([{ pieces: [3], reason: '' }])
   expect(prompt(read({}))).toContain('Something nice for an ordinary day.')
+})
+
+const plan = [[{ name: 'White "tee"\nx', category: 'top' }], [{ name: 'Jeans', category: 'bottom' }], [{ name: 'Loafers', category: 'shoes' }, { name: 'Tote', category: 'bag' }]]
+const outfit = (p: unknown, count: number, type = 'image/jpeg') => {
+  const form = new FormData()
+  form.append('plan', JSON.stringify(p))
+  for (let i = 0; i < count; i++) form.append('image', new Blob([JPEG], { type }), 'a.jpg')
+  return new Request('https://app.test/api/mannequin', { method: 'POST', body: form, headers: { authorization: 'Bearer me' } })
+}
+test('the mannequin gets every picture and a matching description', async () => {
+  provider = () => Response.json({ result: { image: Buffer.from([0xff, 0xd8, 1]).toString('base64') } })
+  const res = await mannequin(outfit(plan, 3))
+  expect([res.status, res.headers.get('content-type')]).toEqual([200, 'image/jpeg'])
+  const form = calls[1].init.body as FormData
+  expect(['0', '1', '2', '3'].map((n) => form.has(`input_image_${n}`))).toEqual([true, true, true, false])
+  expect([form.get('width'), form.get('height')]).toEqual(['768', '1024'])
+  const text = String(form.get('prompt'))
+  expect(text).toContain('From the first reference picture: "White tee x" on the upper body.')
+  expect(text).toContain('third reference picture: "Loafers" on the feet, both shoes; "Tote" hanging from one hand.')
+  expect(JSON.parse(calls[0].init.body as string)).toEqual({ p_kind: 'model', p_limit: 15 })
+})
+test('missing pieces are left bare instead of invented', () => {
+  expect(dressPrompt([[{ name: 'Tee', category: 'top' }]])).toMatch(/legs as bare gray[\s\S]*feet as bare gray/)
+  expect(dressPrompt([[{ name: 'Dress', category: 'dress' }]])).not.toMatch(/legs as bare|upper body as bare/)
+})
+test('mismatched or odd outfits are refused before anything is counted', async () => {
+  for (const bad of [outfit(plan, 2), outfit([], 0), outfit(plan, 3, 'text/html'), outfit([[{ name: 'x', category: 'spaceship' }]], 1)]) expect((await mannequin(bad)).status).toBe(400)
+  expect(calls).toHaveLength(0)
+  expect(readPlan(Array(5).fill(plan[0]))).toBeNull()
 })
