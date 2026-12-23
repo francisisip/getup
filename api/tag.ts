@@ -1,5 +1,5 @@
 import { askGemini } from '../server/gemini.js'
-import { admit, env, fail, number } from '../server/lib.js'
+import { admit, env, fail, number, pictureType } from '../server/lib.js'
 import { CATEGORY_IDS, OCCASIONS } from '../shared/catalog.js'
 
 export const maxDuration = 30
@@ -59,12 +59,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const answer = await askGemini(env('TAG_MODEL') ?? 'gemini-3.1-flash-lite', {
     parts: [
-      {
-        inlineData: {
-          mimeType: req.headers.get('content-type')!,
-          data: Buffer.from(image).toString('base64'),
-        },
-      },
+      { inlineData: { mimeType: pictureType(image)!, data: Buffer.from(image).toString('base64') } },
       { text: PROMPT },
     ],
     schema: SCHEMA,

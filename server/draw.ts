@@ -1,4 +1,4 @@
-import { env, fail } from './lib.js'
+import { env, fail, pictureType } from './lib.js'
 
 export const cloudflareReady = () => Boolean(env('CLOUDFLARE_ACCOUNT_ID') && env('CLOUDFLARE_API_TOKEN'))
 
@@ -49,6 +49,7 @@ export async function draw(
     return fail(502, say.failed)
   }
   const bytes = Buffer.from(picture, 'base64')
-  const type = bytes[0] === 0x89 ? 'image/png' : bytes[0] === 0x52 ? 'image/webp' : 'image/jpeg'
+  const type = pictureType(bytes)
+  if (!type) return fail(502, say.failed)
   return new Response(bytes, { headers: { 'content-type': type, 'cache-control': 'no-store' } })
 }

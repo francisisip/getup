@@ -1,5 +1,5 @@
 import { cloudflareReady, draw } from '../server/draw.js'
-import { env, fail, gate, number } from '../server/lib.js'
+import { env, fail, gate, number, pictureType } from '../server/lib.js'
 import { CATEGORY_IDS, type CategoryId } from '../shared/catalog.js'
 
 export const maxDuration = 60
@@ -82,6 +82,8 @@ export async function POST(req: Request): Promise<Response> {
   ) {
     return fail(400, 'That outfit could not be read. Try again.')
   }
+  const heads = await Promise.all(images.map(async (f) => new Uint8Array(await f.slice(0, 12).arrayBuffer())))
+  if (heads.some((h) => pictureType(h) !== 'image/jpeg')) return fail(415, 'Send JPEG pictures.')
   const refusal = await gate(req, 'model', number('DAILY_MANNEQUIN_LIMIT', 15))
   if (refusal) return refusal
   return draw(

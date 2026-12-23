@@ -1,5 +1,5 @@
 import { cloudflareReady, draw } from '../server/draw.js'
-import { admit, env, fail, number } from '../server/lib.js'
+import { admit, env, fail, number, pictureType } from '../server/lib.js'
 
 export const maxDuration = 60
 
@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<Response> {
   if (image instanceof Response) return image
 
   const backdrop = req.headers.get('x-backdrop') === 'gray' ? 'gray' : 'white'
-  const photo = new Blob([image as Uint8Array<ArrayBuffer>], { type: req.headers.get('content-type')! })
+  const photo = new Blob([image as Uint8Array<ArrayBuffer>], { type: pictureType(image)! })
   return draw(
     { prompt: prompt(backdrop), images: [photo], width: 1024, height: 1024, model: env('IRON_MODEL') },
     {

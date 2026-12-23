@@ -5,6 +5,15 @@ export const fail = (status: number, message: string) => Response.json({ message
 
 const MAX_BYTES = 3_000_000
 
+/** Reads the first bytes of a picture, since the type a browser claims can be anything. */
+export function pictureType(b: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  const starts = (bytes: number[], at = 0) => bytes.every((x, i) => b[at + i] === x)
+  if (starts([0xff, 0xd8, 0xff])) return 'image/jpeg'
+  if (starts([0x89, 0x50, 0x4e, 0x47])) return 'image/png'
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'image/webp'
+  return null
+}
+
 const WORDS = {
   iron: 'ironings',
   tag: 'descriptions',
@@ -44,11 +53,12 @@ export async function admit(
   kind: 'iron' | 'tag',
   limit: number,
 ): Promise<Uint8Array | Response> {
-  if (!/^image\/(jpeg|png|webp)$/.test(req.headers.get('content-type') ?? ''))
-    return fail(415, 'Send a JPEG, PNG or WebP picture.')
   if (!req.headers.get('authorization')) return fail(401, 'Sign in to use the AI.')
+  if (Number(req.headers.get('content-length')) > MAX_BYTES)
+    return fail(413, 'This picture is too large to send.')
   const image = new Uint8Array(await req.arrayBuffer())
-  if (!image.length || image.length > MAX_BYTES) return fail(413, 'This picture is too large to send.')
+  if (image.length > MAX_BYTES) return fail(413, 'This picture is too large to send.')
+  if (!pictureType(image)) return fail(415, 'Send a JPEG, PNG or WebP picture.')
   return (await gate(req, kind, limit)) ?? image
 }
 

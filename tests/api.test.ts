@@ -6,6 +6,7 @@ import { POST as style, prompt, read } from '../api/style'
 import { POST as tag } from '../api/tag'
 
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])
+const PNG = [0x89, 0x50, 0x4e, 0x47, 9]
 const calls: { url: string; init: RequestInit }[] = []
 let allowed: unknown = true
 let provider: () => Response = () => new Response('{}')
@@ -41,12 +42,11 @@ const ask = (headers: Record<string, string> = {}, body: BodyInit = JPEG) =>
   })
 
 test('ironing sends the photo and returns the picture', async () => {
-  provider = () =>
-    Response.json({ success: true, result: { image: Buffer.from([0x89, 0x50, 9]).toString('base64') } })
+  provider = () => Response.json({ success: true, result: { image: Buffer.from(PNG).toString('base64') } })
   const res = await iron(ask({ 'x-backdrop': 'gray' }))
   expect(res.status).toBe(200)
   expect(res.headers.get('content-type')).toBe('image/png')
-  expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0x89, 0x50, 9])
+  expect([...new Uint8Array(await res.arrayBuffer())]).toEqual(PNG)
   const form = calls[1].init.body as FormData
   expect(calls[1].url).toBe(
     'https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/black-forest-labs/flux-2-klein-4b',
@@ -84,7 +84,9 @@ test('a used-up free allowance gets a clear message', async () => {
   expect((await res.json()).message).toMatch(/used up for today/)
 })
 test('wrong files are refused', async () => {
-  expect((await iron(ask({ 'content-type': 'text/html' }))).status).toBe(415)
+  // The label says JPEG, but the file is a web page. It is refused before the allowance is touched.
+  expect((await iron(ask({}, '<html></html>'))).status).toBe(415)
+  expect(calls).toHaveLength(0)
   expect((await iron(ask({}, new Uint8Array(3_000_001)))).status).toBe(413)
 })
 test('naming cleans up what the model says', async () => {
@@ -198,7 +200,7 @@ const outfit = (p: unknown, count: number, type = 'image/jpeg') => {
   })
 }
 test('the mannequin gets every picture and a matching description', async () => {
-  provider = () => Response.json({ result: { image: Buffer.from([0xff, 0xd8, 1]).toString('base64') } })
+  provider = () => Response.json({ result: { image: Buffer.from([0xff, 0xd8, 0xff, 1]).toString('base64') } })
   const res = await mannequin(outfit(plan, 3))
   expect([res.status, res.headers.get('content-type')]).toEqual([200, 'image/jpeg'])
   const form = calls[1].init.body as FormData
@@ -210,6 +212,18 @@ test('the mannequin gets every picture and a matching description', async () => 
     'third reference picture: "Loafers" on the feet, both shoes; "Tote" hanging from one hand.',
   )
   expect(JSON.parse(calls[0].init.body as string)).toEqual({ p_kind: 'model', p_limit: 15 })
+})
+test('the mannequin refuses files that only claim to be pictures', async () => {
+  const form = new FormData()
+  form.append('plan', JSON.stringify([[{ name: 'Tee', category: 'top' }]]))
+  form.append('image', new Blob(['<html></html>'], { type: 'image/jpeg' }), 'a.jpg')
+  const req = new Request('https://app.test/api', {
+    method: 'POST',
+    body: form,
+    headers: { authorization: 'Bearer me' },
+  })
+  expect((await mannequin(req)).status).toBe(415)
+  expect(calls).toHaveLength(0)
 })
 test('missing pieces are left bare instead of invented', () => {
   expect(dressPrompt([[{ name: 'Tee', category: 'top' }]])).toMatch(
