@@ -10,7 +10,7 @@ Create an empty **private** repository and put this folder in it.
 ## 2. Supabase (login, database, photos)
 
 1. Make a project at supabase.com. Pick the region closest to you.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql`, `supabase/stylist.sql` and `supabase/mannequin.sql`, in that order.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql`, `supabase/stylist.sql`, `supabase/mannequin.sql` and `supabase/hardening.sql`, in that order.
 3. Under **Authentication > Sign In / Providers**, turn **off** "Allow new users to sign up".
    This matters: with it on, strangers could make accounts and use up your storage.
 4. Under **Authentication > Users**, choose **Add user > Create new user**. Enter your email and a password, and keep "Auto Confirm User" ticked. Add friends the same way. They can change their password inside the app.
@@ -60,7 +60,7 @@ Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add
 ## For later changes
 
 - App name: `src/config.ts`, `index.html` and `public/manifest.webmanifest`.
-- Types and occasions: `src/config.ts`. A new type also has to be added to `api/tag.ts` and `supabase/schema.sql`.
+- Types and occasions: `shared/catalog.ts`. A new type also has to be added to `supabase/schema.sql`.
 - Other AI models: set `IRON_MODEL`, `TAG_MODEL`, `STYLE_MODEL` or `MANNEQUIN_MODEL` in Vercel.
 - Run it locally with `npm install` and `npm run dev`. The `/api` functions need `npx vercel dev`. Run tests with `npm test`.
 - The background remover (`@imgly/background-removal`) is under the AGPL license: anyone who uses your site may ask for its source code, so share the repository with friends if they want it.

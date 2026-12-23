@@ -26,15 +26,13 @@ beforeAll(async () => {
     grant usage on schema auth, storage, public to anon, authenticated;
     grant all on storage.objects to anon, authenticated;
     insert into auth.users values ('${A}'), ('${B}');`)
-  const schema = readFileSync('supabase/schema.sql', 'utf8')
-  await db.exec(schema)
-  const outfits = readFileSync('supabase/outfits.sql', 'utf8')
-  const stylist = readFileSync('supabase/stylist.sql', 'utf8')
-  const mannequin = readFileSync('supabase/mannequin.sql', 'utf8')
-  for (const sql of [outfits, stylist, mannequin, schema, outfits, stylist, mannequin]) await db.exec(sql) // Running them twice must be harmless.
+  const files = ['schema', 'outfits', 'stylist', 'mannequin', 'hardening'].map((f) =>
+    readFileSync(`supabase/${f}.sql`, 'utf8'),
+  )
+  for (const sql of [...files, ...files]) await db.exec(sql) // Running them twice must be harmless.
 })
 
-const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', 'x') returning user_id`
+const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', '${A}/x.jpg') returning user_id`
 
 test('a new piece belongs to the person who added it', async () => {
   expect(await as('authenticated', A, add)).toEqual([{ user_id: A }])
@@ -50,7 +48,7 @@ test('nobody can add a piece in another name', async () => {
     as(
       'authenticated',
       B,
-      `insert into public.items (user_id, name, category, original_path) values ('${A}', 'Tee', 'top', 'x')`,
+      `insert into public.items (user_id, name, category, original_path) values ('${A}', 'Tee', 'top', '${A}/x.jpg')`,
     ),
   ).rejects.toThrow(/row-level security/)
 })
@@ -154,4 +152,32 @@ test('an outfit can keep its mannequin picture', async () => {
     await as('authenticated', B, `update public.outfits set model_path = null returning id`),
   ).toHaveLength(0)
   expect(await as('authenticated', A, `select public.use_ai('model', 1) as ok`)).toEqual([{ ok: true }])
+})
+test('a piece cannot point at pictures in someone else’s folder', async () => {
+  const sql = `insert into public.items (name, category, original_path) values ('Tee', 'top', '${A}/x.jpg')`
+  await expect(as('authenticated', B, sql)).rejects.toThrow(/items_own_pictures/)
+})
+test('oversized details are refused', async () => {
+  const sql = `insert into public.items (name, category, original_path, notes) values ('Tee', 'top', '${A}/x.jpg', repeat('a', 1001))`
+  await expect(as('authenticated', A, sql)).rejects.toThrow(/items_sizes/)
+})
+test('a calendar day cannot point at someone else’s outfit', async () => {
+  const [o] = await as(
+    'authenticated',
+    A,
+    `insert into public.outfits (name, pieces) values ('Mine', ${spot}) returning id`,
+  )
+  const sql = `insert into public.wears (day, outfit_id, name, pieces) values ('2026-12-24', '${o.id}', 'x', ${spot})`
+  await expect(as('authenticated', B, sql)).rejects.toThrow(/row-level security/)
+  expect(await as('authenticated', A, `${sql} returning id`)).toHaveLength(1)
+})
+test('the owner and date of a piece cannot be edited', async () => {
+  for (const change of [`user_id = '${B}'`, 'created_at = now()', `original_path = '${A}/other.jpg'`]) {
+    await expect(as('authenticated', A, `update public.items set ${change}`)).rejects.toThrow(
+      /permission denied/,
+    )
+  }
+  expect(await as('authenticated', A, `update public.items set in_laundry = true returning id`)).toHaveLength(
+    1,
+  )
 })
