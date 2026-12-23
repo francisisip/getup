@@ -1,16 +1,15 @@
 import { cloudflareReady, draw } from '../server/draw.js'
 import { env, fail, gate, number } from '../server/lib.js'
+import { CATEGORY_IDS, type CategoryId } from '../shared/catalog.js'
 
 export const maxDuration = 60
 
-const TYPES = ['hat', 'top', 'layer', 'dress', 'bottom', 'shoes', 'bag', 'accessory'] as const
-type Type = (typeof TYPES)[number]
 interface Piece {
   name: string
-  category: Type
+  category: CategoryId
 }
 
-const WORN: Record<Type, string> = {
+const WORN: Record<CategoryId, string> = {
   hat: 'on the head',
   top: 'on the upper body',
   layer: 'worn open over the other clothes',
@@ -27,7 +26,7 @@ export function readPlan(raw: unknown): Piece[][] | null {
   if (!Array.isArray(raw) || !raw.length || raw.length > 4) return null
   const plan = raw.map((group) =>
     (Array.isArray(group) ? group : []).slice(0, 6).flatMap((p) => {
-      const category = TYPES.find((t) => t === p?.category)
+      const category = CATEGORY_IDS.find((t) => t === p?.category)
       const name =
         typeof p?.name === 'string'
           ? p.name
@@ -43,7 +42,7 @@ export function readPlan(raw: unknown): Piece[][] | null {
 
 export function prompt(plan: Piece[][]) {
   const all = plan.flat()
-  const has = (t: Type) => all.some((p) => p.category === t)
+  const has = (t: CategoryId) => all.some((p) => p.category === t)
   const lines = plan.map((group, i) => {
     const items = group.map((p) => `"${p.name}" ${WORN[p.category]}`)
     return `From the ${NTH[i]} reference picture: ${items.join('; ')}.`

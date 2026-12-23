@@ -1,3 +1,4 @@
+import { askGemini } from '../server/gemini.js'
 import { env, fail, gate, number } from '../server/lib.js'
 
 export const maxDuration = 90
@@ -109,8 +110,7 @@ export function tidy(raw: unknown, count: number) {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const key = env('GEMINI_API_KEY')
-  if (!key) return fail(503, 'The stylist is not connected yet. See step 5 in SETUP.md.')
+  if (!env('GEMINI_API_KEY')) return fail(503, 'The stylist is not connected yet. See step 5 in SETUP.md.')
   if (!req.headers.get('authorization')) return fail(401, 'Sign in to use the AI.')
   const body = await req.text()
   if (body.length > 200_000) return fail(413, 'That is too much to send at once.')
@@ -125,38 +125,21 @@ export async function POST(req: Request): Promise<Response> {
   if (refusal) return refusal
 
   const chosen = env('STYLE_MODEL')
+  const models = [...new Set([...(chosen ? [chosen] : []), ...MODELS])]
   let busy = false
-  for (const [i, model] of [...new Set([...(chosen ? [chosen] : []), ...MODELS])].entries()) {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt(ask) }] }],
-          generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA },
-        }),
-        signal: AbortSignal.timeout(i === 0 ? 35_000 : 16_000),
-      },
-    ).catch(() => null)
-    if (!res?.ok) {
-      const why = res ? (await res.text().catch(() => '')).slice(0, 300) : 'timeout'
-      console.error('Gemini', model, res?.status, why)
-      if (res?.status === 429) busy = true
-      if (/API_KEY_INVALID|API key not valid/i.test(why))
-        return fail(502, 'Google rejected the key. Check GEMINI_API_KEY in Vercel.')
-      continue
-    }
-    try {
-      const out = await res.json()
-      const answer = (out.candidates[0].content.parts as { text?: string; thought?: boolean }[])
-        .filter((p) => p.text && !p.thought)
-        .map((p) => p.text)
-        .join('')
-      const outfits = tidy(JSON.parse(answer), ask.pieces.length)
+  for (const [i, model] of models.entries()) {
+    const answer = await askGemini(model, {
+      parts: [{ text: prompt(ask) }],
+      schema: SCHEMA,
+      timeout: i === 0 ? 35_000 : 16_000,
+    })
+    if (answer.ok) {
+      const outfits = tidy(answer.value, ask.pieces.length)
       if (outfits.length) return Response.json({ outfits })
-    } catch {
-      /* try the next model */
+    } else if (answer.reason === 'key') {
+      return fail(502, 'Google rejected the key. Check GEMINI_API_KEY in Vercel.')
+    } else if (answer.reason === 'busy') {
+      busy = true
     }
   }
   return busy
