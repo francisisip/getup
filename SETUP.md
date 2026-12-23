@@ -8,7 +8,7 @@ Create an empty **private** repository and put this folder in it.
 
 ## 2. Supabase (login, database, photos)
 1. Make a project at supabase.com. Pick the region closest to you.
-2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**.
+2. Open **SQL Editor**, paste all of `supabase/schema.sql`, and press **Run**. Then do the same with `supabase/outfits.sql`.
 3. Under **Authentication > Sign In / Providers**, turn **off** "Allow new users to sign up".
    This matters: with it on, strangers could make accounts and use up your storage.
 4. Under **Authentication > Users**, choose **Add user > Create new user**. Enter your email and a password, and keep "Auto Confirm User" ticked. Add friends the same way. They can change their password inside the app.
@@ -46,6 +46,7 @@ Open the Vercel address in Safari and sign in. To get an icon, tap **Share > Add
 - **The page reloads when you add a photo:** the phone ran out of memory. The app switches to simple background removal by itself. You can switch back under Account.
 - **Rough edges:** use a plain background in a different color. Or, in the iPhone Photos app, press and hold the clothing and save the cut-out, then add that picture.
 - **"Ironing did not work":** Vercel > your project > **Logs** shows Cloudflare's reason.
+- **"Outfits aren't ready yet":** run `supabase/outfits.sql` in Supabase's SQL Editor, then reload.
 - **The project was paused:** open Supabase and press restore. The daily check-in in `vercel.json` should prevent it.
 
 ## For later changes

@@ -1,5 +1,7 @@
 import { load } from '../lib/image'
-import type { Details, Store } from '../types'
+import type { CategoryId } from '../config'
+import { arrange, dayOf } from '../lib/outfit'
+import type { Details, Item, Outfit, Store } from '../types'
 
 /** Drawn clothes for the preview only. The real app starts empty. */
 const tee = 'M70 14 C82 30 118 30 130 14 L172 32 L196 84 L160 98 L156 84 L157 214 C120 220 80 220 43 214 L44 84 L40 98 L4 84 L28 32 Z'
@@ -43,7 +45,15 @@ const PIECES: [Partial<Details> & Pick<Details, 'name' | 'category'>, string][] 
     wrap(200, 116, shape('M34 84 C30 30 66 8 100 8 C136 8 160 34 158 84 C120 74 74 74 34 84 Z', '#2c5b41', '<path d="M98 8 C92 32 92 56 94 76 M98 8 C124 24 134 50 134 78 M98 8 C70 24 58 50 58 79" fill="none" stroke="#1f4530" stroke-width="2"/>') + '<circle cx="98" cy="8" r="5" fill="#1f4530"/><path d="M92 78 C130 70 178 78 194 100 C160 104 126 96 90 98 C72 98 50 92 34 86 C52 80 72 76 92 78 Z" fill="#234c36"/>')],
 ]
 
+const LOOKS: [string, string[], string[], number[]][] = [
+  ['Office Monday', ['Office'], ['Sky blue oxford shirt', 'Stone wide trousers', 'Brown leather loafers', 'Natural canvas tote'], [2, 9]],
+  ['Weekend errands', ['Everyday'], ['White heavyweight tee', 'Straight dark jeans', 'Canvas low sneakers', 'Black zip hoodie', 'Forest green cap'], [4]],
+  ['Dinner date', ['Date'], ['Red slip dress', 'Brown leather loafers'], [6]],
+]
+
 export async function addSamples(store: Store) {
+  const made = new Map<string, Item>()
+  const ratios = new Map<string, number>()
   for (const [details, svg] of [...PIECES].reverse()) {
     const img = await load(new Blob([svg], { type: 'image/svg+xml' }))
     const c = document.createElement('canvas')
@@ -51,6 +61,16 @@ export async function addSamples(store: Store) {
     c.height = img.naturalHeight
     c.getContext('2d')!.drawImage(img, 0, 0)
     const png = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))), 'image/png'))
-    await store.create({ brand: '', pattern: '', material: '', colors: [], tags: [], occasions: [], notes: '', ...details }, { original: png, picture: 'cutout', shown: png })
+    const item = await store.create({ brand: '', pattern: '', material: '', colors: [], tags: [], occasions: [], notes: '', ...details }, { original: png, picture: 'cutout', shown: png })
+    made.set(item.name, item)
+    ratios.set(item.id, c.width / c.height)
+  }
+  const now = new Date()
+  for (const [name, occasions, names, ago] of [...LOOKS].reverse()) {
+    const placed = names.map((n) => ({ item: made.get(n)! }))
+    const o: Outfit = await store.saveOutfit({ name, occasions, pieces: arrange(placed, (i: { id: string; category: CategoryId }) => ratios.get(i.id)!) })
+    for (const n of ago) {
+      await store.addWear({ day: dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n)), outfit_id: o.id, name: o.name, pieces: o.pieces })
+    }
   }
 }

@@ -1,17 +1,20 @@
 import type { Session } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Closet } from './components/Closet'
+import { Home } from './components/Home'
 import { StoreContext } from './components/Pic'
 import { SignIn } from './components/SignIn'
 import { HAS_CLOUD, IS_PREVIEW } from './config'
 import { deviceStore } from './store/device'
-import { cloudStore, supabase } from './store/supabase'
-import type { Item, Store } from './types'
+import { NeedsUpdate, cloudStore, supabase } from './store/supabase'
+import type { Item, Outfit, Store, Wear } from './types'
 
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(HAS_CLOUD ? undefined : null)
   const [device, setDevice] = useState<Store | null>(null)
   const [items, setItems] = useState<Item[]>()
+  const [outfits, setOutfits] = useState<Outfit[]>([])
+  const [wears, setWears] = useState<Wear[]>([])
+  const [outfitsNote, setOutfitsNote] = useState('')
   const [error, setError] = useState('')
   const userId = session?.user.id
 
@@ -32,6 +35,17 @@ export function App() {
         await (await import('./preview/samples')).addSamples(store)
         all = await store.list()
       }
+      // Outfits load separately, so a problem there never hides your clothes.
+      try {
+        const [o, w] = await Promise.all([store.outfits(), store.wears()])
+        setOutfits(o)
+        setWears(w)
+        setOutfitsNote('')
+      } catch (e) {
+        setOutfitsNote(e instanceof NeedsUpdate
+          ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
+          : 'They could not be loaded. Check your internet and reload this page.')
+      }
       setItems(all)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unknown problem')
@@ -46,7 +60,8 @@ export function App() {
   if (!store || !items) return <main className="loading" role="status">Opening your closet…</main>
   return (
     <StoreContext.Provider value={store}>
-      <Closet items={items} setItems={(fn) => setItems((all) => fn(all ?? []))} email={session?.user.email} />
+      <Home items={items} setItems={(fn) => setItems((all) => fn(all ?? []))} outfits={outfits} setOutfits={setOutfits}
+        wears={wears} setWears={setWears} outfitsNote={outfitsNote} email={session?.user.email} />
     </StoreContext.Provider>
   )
 }

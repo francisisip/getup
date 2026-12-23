@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { HAS_CLOUD, SUPABASE_KEY, SUPABASE_URL } from '../config'
-import type { Item, Store } from '../types'
+import type { Item, Outfit, Store, Wear } from '../types'
 
 export const supabase: SupabaseClient | null = HAS_CLOUD ? createClient(SUPABASE_URL!, SUPABASE_KEY!) : null
 
@@ -30,7 +30,11 @@ export const forgetLinks = () => {
   keepLinks()
 }
 
-const must = <T>(r: { data: T | null; error: { message: string } | null }): T => {
+/** Thrown when the outfits part of the database has not been set up yet. */
+export class NeedsUpdate extends Error {}
+
+const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => {
+  if (r.error?.code === 'PGRST205' || r.error?.code === '42P01') throw new NeedsUpdate(r.error.message)
   if (r.error) throw new Error(r.error.message)
   return r.data as T
 }
@@ -45,16 +49,30 @@ export function cloudStore(client: SupabaseClient, userId: string): Store {
     return path
   }
 
+  /** Supabase returns at most 1,000 rows at a time. */
+  const everything = async <T>(table: string, newest: string) => {
+    const all: T[] = []
+    for (let from = 0; ; from += 1000) {
+      const page = must<T[]>(await client.from(table).select('*').order(newest, { ascending: false }).order('id').range(from, from + 999))
+      all.push(...page)
+      if (page.length < 1000) return all
+    }
+  }
+
   const store: Store = {
+    outfits: () => everything<Outfit>('outfits', 'created_at'),
+    async saveOutfit(draft, id) {
+      const row = { name: draft.name, occasions: draft.occasions, pieces: draft.pieces }
+      const table = client.from('outfits')
+      return must<Outfit>(await (id ? table.update(row).eq('id', id) : table.insert(row)).select().single())
+    },
+    async removeOutfit(id) { must(await client.from('outfits').delete().eq('id', id).select()) },
+    wears: () => everything<Wear>('wears', 'day'),
+    async addWear(draft) { return must<Wear>(await client.from('wears').insert(draft).select().single()) },
+    async removeWear(id) { must(await client.from('wears').delete().eq('id', id).select()) },
+
     async list() {
-      const all: Item[] = []
-      for (let from = 0; ; from += 1000) {
-        const page = must<Item[]>(
-          await client.from('items').select('*').order('created_at', { ascending: false }).order('id').range(from, from + 999),
-        )
-        all.push(...page)
-        if (page.length < 1000) break
-      }
+      const all = await everything<Item>('items', 'created_at')
       const now = Date.now()
       const need = all.map((i) => (i.picture === 'original' || !i.shown_path ? i.original_path : i.shown_path))
         .filter((p) => !(links[p]?.until > now))

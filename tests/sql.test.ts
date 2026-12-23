@@ -28,7 +28,8 @@ beforeAll(async () => {
     insert into auth.users values ('${A}'), ('${B}');`)
   const schema = readFileSync('supabase/schema.sql', 'utf8')
   await db.exec(schema)
-  await db.exec(schema) // Running it twice must be harmless.
+  const outfits = readFileSync('supabase/outfits.sql', 'utf8')
+  for (const sql of [outfits, schema, outfits]) await db.exec(sql) // Running them twice must be harmless.
 })
 
 const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', 'x') returning user_id`
@@ -64,4 +65,24 @@ test('the daily heartbeat works without signing in', async () => {
   await as('anon', null, 'select public.heartbeat()')
   await as('anon', null, 'select public.heartbeat()')
   expect((await db.query('select * from public.heartbeat')).rows).toHaveLength(1)
+})
+
+const spot = `'[{"item_id":"x","x":50,"y":50,"w":40,"z":1}]'`
+test('outfits and the calendar are private too', async () => {
+  const [o] = await as('authenticated', A, `insert into public.outfits (name, pieces) values ('Office', ${spot}) returning id, user_id`)
+  expect(o.user_id).toBe(A)
+  await as('authenticated', A, `insert into public.wears (day, outfit_id, name, pieces) values ('2026-12-24', '${o.id}', 'Office', ${spot})`)
+  for (const table of ['outfits', 'wears']) {
+    expect(await as('authenticated', B, `select * from public.${table}`)).toHaveLength(0)
+    expect(await as('authenticated', B, `delete from public.${table} returning id`)).toHaveLength(0)
+    await expect(as('anon', null, `select * from public.${table}`)).rejects.toThrow(/permission denied/)
+  }
+  await expect(as('authenticated', B, `insert into public.wears (user_id, day, name, pieces) values ('${A}', '2026-12-24', 'x', ${spot})`)).rejects.toThrow(/row-level security/)
+})
+test('deleting an outfit keeps the days it was worn', async () => {
+  await as('authenticated', A, 'delete from public.outfits')
+  expect(await as('authenticated', A, 'select outfit_id, name from public.wears')).toEqual([{ outfit_id: null, name: 'Office' }])
+})
+test('an outfit needs at least one piece', async () => {
+  await expect(as('authenticated', A, `insert into public.outfits (name, pieces) values ('Empty', '[]')`)).rejects.toThrow(/check constraint/)
 })

@@ -11,8 +11,13 @@ import { Sheet } from './Sheet'
 const detailsOf = ({ name, category, brand, colors, pattern, material, tags, occasions, notes }: Item): Details =>
   ({ name, category, brand, colors, pattern, material, tags, occasions, notes })
 
-export function ItemSheet({ item, known, onChanged, onRemoved, onClose }: {
-  item: Item; known: Known; onChanged: (i: Item) => void; onRemoved: (i: Item) => void; onClose: () => void
+export function ItemSheet({ item, known, worn, inOutfits, onMix, onChanged, onRemoved, onClose }: {
+  item: Item; known: Known
+  /** For example "Worn twice, last on Monday". */
+  worn: string
+  inOutfits: number
+  onMix?: () => void
+  onChanged: (i: Item) => void; onRemoved: (i: Item) => void; onClose: () => void
 }) {
   const store = useStore()
   const { drafts, start, drop, choose, ironAgain } = useDrafts()
@@ -43,7 +48,7 @@ export function ItemSheet({ item, known, onChanged, onRemoved, onClose }: {
     <Sheet title={item.name} wide onClose={() => (changed ? setAsking('leave') : onClose())}>
       {asking && (
         <div className="ask" role="alert">
-          <p>{asking === 'delete' ? 'Delete this piece and its pictures for good?' : 'Leave without saving your changes?'}</p>
+          <p>{asking === 'delete' ? `Delete this piece and its pictures for good?${inOutfits ? ` It will also disappear from ${inOutfits === 1 ? 'an outfit' : `${inOutfits} outfits`}.` : ''}` : 'Leave without saving your changes?'}</p>
           <button type="button" className="button dark" disabled={saving}
             onClick={() => (asking === 'leave' ? onClose() : attempt(async () => { await store.remove(item); onRemoved(item); onClose() }))}>
             {asking === 'delete' ? 'Delete' : 'Leave'}
@@ -66,6 +71,8 @@ export function ItemSheet({ item, known, onChanged, onRemoved, onClose }: {
             <input type="checkbox" checked={item.in_laundry} onChange={(e) => { const on = e.target.checked; void attempt(async () => onChanged(await store.update(item.id, { in_laundry: on }))) }} />
             In the laundry
           </label>
+          <p>{worn}.</p>
+          {onMix && !changed && <button type="button" className="button dark" onClick={onMix}>Make an outfit with this</button>}
         </div>
         <DetailsForm value={form} known={known} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
       </div>

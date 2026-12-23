@@ -5,7 +5,7 @@ import type { Details } from '../types'
 const split = (s: string) => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))]
 
 /** Tap suggestions, or type your own and press Enter. */
-function Chips({ label, value, suggest, onChange, placeholder }: {
+export function Chips({ label, value, suggest, onChange, placeholder }: {
   label: string; value: string[]; suggest: string[]; onChange: (v: string[]) => void; placeholder: string
 }) {
   const id = useId()

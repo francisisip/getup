@@ -1,39 +1,42 @@
-import type { Item, Store } from '../types'
+import type { Item, Outfit, Store, Wear } from '../types'
 
 /** Saves to this browser only. Used until Supabase is connected, and for the preview. */
 const open = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('closet', 1)
+    const req = indexedDB.open('closet', 2)
     req.onupgradeneeded = () => {
-      req.result.createObjectStore('items', { keyPath: 'id' })
-      req.result.createObjectStore('files')
+      const has = req.result.objectStoreNames
+      for (const name of ['items', 'outfits', 'wears']) if (!has.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' })
+      if (!has.contains('files')) req.result.createObjectStore('files')
     }
+    req.onblocked = () => reject(new Error('Close other tabs with this app open.'))
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })
 
 /** Safari has trouble storing Blobs in IndexedDB, so files are kept as bytes. */
+type Table = 'items' | 'files' | 'outfits' | 'wears'
 interface Saved { type: string; bytes: ArrayBuffer }
 
 export async function deviceStore(): Promise<Store> {
   // A blocked database (private tabs, some previews) falls back to memory.
   const db = await open().catch(() => null)
-  const memory = { items: new Map<string, unknown>(), files: new Map<string, unknown>() }
+  const memory: Record<Table, Map<string, unknown>> = { items: new Map(), files: new Map(), outfits: new Map(), wears: new Map() }
 
-  const run = <T>(name: 'items' | 'files', mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) =>
+  const run = <T>(name: Table, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) =>
     new Promise<T>((resolve, reject) => {
       const tx = db!.transaction(name, mode)
       const req = fn(tx.objectStore(name))
       tx.oncomplete = () => resolve(req.result as T)
       tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('This browser could not save the change.'))
     })
-  const put = async (name: 'items' | 'files', key: string, value: unknown) => {
+  const put = async (name: Table, key: string, value: unknown) => {
     if (!db) memory[name].set(key, value)
-    else await run(name, 'readwrite', (s) => (name === 'items' ? s.put(value) : s.put(value, key)))
+    else await run(name, 'readwrite', (s) => (name === 'files' ? s.put(value, key) : s.put(value)))
   }
-  const get = async <T>(name: 'items' | 'files', key: string) =>
+  const get = async <T>(name: Table, key: string) =>
     (db ? await run<T | undefined>(name, 'readonly', (s) => s.get(key)) : (memory[name].get(key) as T | undefined))
-  const del = async (name: 'items' | 'files', key: string) => {
+  const del = async (name: Table, key: string) => {
     if (!db) memory[name].delete(key)
     else await run(name, 'readwrite', (s) => s.delete(key))
   }
@@ -44,12 +47,30 @@ export async function deviceStore(): Promise<Store> {
     return path
   }
   const urls = new Map<string, string>()
+  const everything = async <T extends { created_at: string }>(name: Table) => {
+    const all = db ? await run<T[]>(name, 'readonly', (s) => s.getAll()) : ([...memory[name].values()] as T[])
+    return all.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  }
+  const stamp = () => ({ id: crypto.randomUUID(), created_at: new Date().toISOString() })
 
   const store: Store = {
-    async list() {
-      const all = db ? await run<Item[]>('items', 'readonly', (s) => s.getAll()) : ([...memory.items.values()] as Item[])
-      return all.sort((a, b) => b.created_at.localeCompare(a.created_at))
+    outfits: () => everything<Outfit>('outfits'),
+    async saveOutfit(draft, id) {
+      const old = id ? await get<Outfit>('outfits', id) : undefined
+      const next: Outfit = { ...(old ?? stamp()), ...draft }
+      await put('outfits', next.id, next)
+      return next
     },
+    removeOutfit: (id) => del('outfits', id),
+    wears: () => everything<Wear>('wears'),
+    async addWear(draft) {
+      const next: Wear = { ...stamp(), ...draft }
+      await put('wears', next.id, next)
+      return next
+    },
+    removeWear: (id) => del('wears', id),
+
+    list: () => everything<Item>('items'),
     async create(details, images) {
       const item: Item = {
         ...details,
