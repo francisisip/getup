@@ -46,22 +46,37 @@ test('nobody else can see, change or delete it', async () => {
   expect(await as('authenticated', A, 'select * from public.items')).toHaveLength(1)
 })
 test('nobody can add a piece in another name', async () => {
-  await expect(as('authenticated', B, `insert into public.items (user_id, name, category, original_path) values ('${A}', 'Tee', 'top', 'x')`)).rejects.toThrow(/row-level security/)
+  await expect(
+    as(
+      'authenticated',
+      B,
+      `insert into public.items (user_id, name, category, original_path) values ('${A}', 'Tee', 'top', 'x')`,
+    ),
+  ).rejects.toThrow(/row-level security/)
 })
 test('signed-out visitors get nothing', async () => {
   await expect(as('anon', null, 'select * from public.items')).rejects.toThrow(/permission denied/)
   await expect(as('anon', null, `select public.use_ai('iron', 5)`)).rejects.toThrow(/permission denied/)
 })
 test('photos stay in their owner’s folder', async () => {
-  await as('authenticated', A, `insert into storage.objects (bucket_id, name) values ('closet', '${A}/1.jpg')`)
-  await expect(as('authenticated', B, `insert into storage.objects (bucket_id, name) values ('closet', '${A}/2.jpg')`)).rejects.toThrow(/row-level security/)
+  await as(
+    'authenticated',
+    A,
+    `insert into storage.objects (bucket_id, name) values ('closet', '${A}/1.jpg')`,
+  )
+  await expect(
+    as('authenticated', B, `insert into storage.objects (bucket_id, name) values ('closet', '${A}/2.jpg')`),
+  ).rejects.toThrow(/row-level security/)
   expect(await as('authenticated', B, 'select * from storage.objects')).toHaveLength(0)
   expect(await as('anon', null, 'select * from storage.objects')).toHaveLength(0)
 })
 test('the AI counter stops at the limit, per person', async () => {
-  const use = async (id: string) => (await as('authenticated', id, `select public.use_ai('iron', 2) as ok`))[0].ok
+  const use = async (id: string) =>
+    (await as('authenticated', id, `select public.use_ai('iron', 2) as ok`))[0].ok
   expect([await use(A), await use(A), await use(A), await use(B)]).toEqual([true, true, false, true])
-  await expect(as('authenticated', A, 'update public.ai_use set used = 0')).rejects.toThrow(/permission denied/)
+  await expect(as('authenticated', A, 'update public.ai_use set used = 0')).rejects.toThrow(
+    /permission denied/,
+  )
 })
 test('the daily heartbeat works without signing in', async () => {
   await as('anon', null, 'select public.heartbeat()')
@@ -71,36 +86,72 @@ test('the daily heartbeat works without signing in', async () => {
 
 const spot = `'[{"item_id":"x","x":50,"y":50,"w":40,"z":1}]'`
 test('outfits and the calendar are private too', async () => {
-  const [o] = await as('authenticated', A, `insert into public.outfits (name, pieces) values ('Office', ${spot}) returning id, user_id`)
+  const [o] = await as(
+    'authenticated',
+    A,
+    `insert into public.outfits (name, pieces) values ('Office', ${spot}) returning id, user_id`,
+  )
   expect(o.user_id).toBe(A)
-  await as('authenticated', A, `insert into public.wears (day, outfit_id, name, pieces) values ('2026-12-24', '${o.id}', 'Office', ${spot})`)
+  await as(
+    'authenticated',
+    A,
+    `insert into public.wears (day, outfit_id, name, pieces) values ('2026-12-24', '${o.id}', 'Office', ${spot})`,
+  )
   for (const table of ['outfits', 'wears']) {
     expect(await as('authenticated', B, `select * from public.${table}`)).toHaveLength(0)
     expect(await as('authenticated', B, `delete from public.${table} returning id`)).toHaveLength(0)
     await expect(as('anon', null, `select * from public.${table}`)).rejects.toThrow(/permission denied/)
   }
-  await expect(as('authenticated', B, `insert into public.wears (user_id, day, name, pieces) values ('${A}', '2026-12-24', 'x', ${spot})`)).rejects.toThrow(/row-level security/)
+  await expect(
+    as(
+      'authenticated',
+      B,
+      `insert into public.wears (user_id, day, name, pieces) values ('${A}', '2026-12-24', 'x', ${spot})`,
+    ),
+  ).rejects.toThrow(/row-level security/)
 })
 test('deleting an outfit keeps the days it was worn', async () => {
   await as('authenticated', A, 'delete from public.outfits')
-  expect(await as('authenticated', A, 'select outfit_id, name from public.wears')).toEqual([{ outfit_id: null, name: 'Office' }])
+  expect(await as('authenticated', A, 'select outfit_id, name from public.wears')).toEqual([
+    { outfit_id: null, name: 'Office' },
+  ])
 })
 test('an outfit needs at least one piece', async () => {
-  await expect(as('authenticated', A, `insert into public.outfits (name, pieces) values ('Empty', '[]')`)).rejects.toThrow(/check constraint/)
+  await expect(
+    as('authenticated', A, `insert into public.outfits (name, pieces) values ('Empty', '[]')`),
+  ).rejects.toThrow(/check constraint/)
 })
 test('turned-down suggestions are private, and stylist requests are counted', async () => {
-  await as('authenticated', A, `insert into public.passes (item_ids, reason) values (array['${A}']::uuid[], 'Too formal')`)
+  await as(
+    'authenticated',
+    A,
+    `insert into public.passes (item_ids, reason) values (array['${A}']::uuid[], 'Too formal')`,
+  )
   expect(await as('authenticated', A, 'select reason from public.passes')).toHaveLength(1)
   expect(await as('authenticated', B, 'select reason from public.passes')).toHaveLength(0)
   await expect(as('anon', null, 'select * from public.passes')).rejects.toThrow(/permission denied/)
   expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: true }])
   expect(await as('authenticated', A, `select public.use_ai('style', 1) as ok`)).toEqual([{ ok: false }])
-  await expect(as('authenticated', A, `select public.use_ai('anything', 1)`)).rejects.toThrow(/check constraint/)
+  await expect(as('authenticated', A, `select public.use_ai('anything', 1)`)).rejects.toThrow(
+    /check constraint/,
+  )
 })
 test('an outfit can keep its mannequin picture', async () => {
-  const [o] = await as('authenticated', A, `insert into public.outfits (name, pieces) values ('Date', ${spot}) returning id, model_path`)
+  const [o] = await as(
+    'authenticated',
+    A,
+    `insert into public.outfits (name, pieces) values ('Date', ${spot}) returning id, model_path`,
+  )
   expect(o.model_path).toBeNull()
-  expect(await as('authenticated', A, `update public.outfits set model_path = '${A}/m.jpg', model_key = 'x' where id = '${o.id}' returning model_key`)).toEqual([{ model_key: 'x' }])
-  expect(await as('authenticated', B, `update public.outfits set model_path = null returning id`)).toHaveLength(0)
+  expect(
+    await as(
+      'authenticated',
+      A,
+      `update public.outfits set model_path = '${A}/m.jpg', model_key = 'x' where id = '${o.id}' returning model_key`,
+    ),
+  ).toEqual([{ model_key: 'x' }])
+  expect(
+    await as('authenticated', B, `update public.outfits set model_path = null returning id`),
+  ).toHaveLength(0)
   expect(await as('authenticated', A, `select public.use_ai('model', 1) as ok`)).toEqual([{ ok: true }])
 })

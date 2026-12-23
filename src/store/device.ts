@@ -6,7 +6,8 @@ const open = () =>
     const req = indexedDB.open('closet', 3)
     req.onupgradeneeded = () => {
       const has = req.result.objectStoreNames
-      for (const name of ['items', 'outfits', 'wears', 'passes']) if (!has.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' })
+      for (const name of ['items', 'outfits', 'wears', 'passes'])
+        if (!has.contains(name)) req.result.createObjectStore(name, { keyPath: 'id' })
       if (!has.contains('files')) req.result.createObjectStore('files')
     }
     req.onblocked = () => reject(new Error('Close other tabs with this app open.'))
@@ -16,12 +17,21 @@ const open = () =>
 
 /** Safari has trouble storing Blobs in IndexedDB, so files are kept as bytes. */
 type Table = 'items' | 'files' | 'outfits' | 'wears' | 'passes'
-interface Saved { type: string; bytes: ArrayBuffer }
+interface Saved {
+  type: string
+  bytes: ArrayBuffer
+}
 
 export async function deviceStore(): Promise<Store> {
   // A blocked database (private tabs, some previews) falls back to memory.
   const db = await open().catch(() => null)
-  const memory: Record<Table, Map<string, unknown>> = { items: new Map(), files: new Map(), outfits: new Map(), wears: new Map(), passes: new Map() }
+  const memory: Record<Table, Map<string, unknown>> = {
+    items: new Map(),
+    files: new Map(),
+    outfits: new Map(),
+    wears: new Map(),
+    passes: new Map(),
+  }
 
   const run = <T>(name: Table, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest) =>
     new Promise<T>((resolve, reject) => {
@@ -35,7 +45,9 @@ export async function deviceStore(): Promise<Store> {
     else await run(name, 'readwrite', (s) => (name === 'files' ? s.put(value, key) : s.put(value)))
   }
   const get = async <T>(name: Table, key: string) =>
-    (db ? await run<T | undefined>(name, 'readonly', (s) => s.get(key)) : (memory[name].get(key) as T | undefined))
+    db
+      ? await run<T | undefined>(name, 'readonly', (s) => s.get(key))
+      : (memory[name].get(key) as T | undefined)
   const del = async (name: Table, key: string) => {
     if (!db) memory[name].delete(key)
     else await run(name, 'readwrite', (s) => s.delete(key))

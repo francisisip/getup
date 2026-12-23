@@ -7,17 +7,34 @@ import { bounds, clearBackdrop, pixels, sweep, trim, type Pixels } from './image
  */
 const BUSY = 'closet:cutout-busy'
 const SIMPLE = 'closet:cutout-simple'
-const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const read = (k: string) => {
+  try {
+    return localStorage.getItem(k)
+  } catch {
+    return null
+  }
+}
 const write = (k: string, v: string | null) => {
-  try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch { /* optional */ }
+  try {
+    v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)
+  } catch {
+    /* optional */
+  }
 }
 
 // If the page died in the middle of the smart method, this phone ran out of memory. Stay simple.
-if (read(BUSY)) { write(BUSY, null); write(SIMPLE, '1') }
+if (read(BUSY)) {
+  write(BUSY, null)
+  write(SIMPLE, '1')
+}
 
 export const smartCutout = {
-  get on() { return !IS_PREVIEW && read(SIMPLE) !== '1' },
-  set(on: boolean) { write(SIMPLE, on ? null : '1') },
+  get on() {
+    return !IS_PREVIEW && read(SIMPLE) !== '1'
+  },
+  set(on: boolean) {
+    write(SIMPLE, on ? null : '1')
+  },
 }
 
 let worker: Worker | null = null
@@ -35,7 +52,10 @@ function smart(blob: Blob, onProgress?: (share: number) => void): Promise<Blob> 
       w.removeEventListener('message', hear)
       w.removeEventListener('error', fail)
       write(BUSY, null)
-      if (broken) { w.terminate(); worker = null }
+      if (broken) {
+        w.terminate()
+        worker = null
+      }
       fn()
     }
     const wait = () => {
@@ -45,7 +65,11 @@ function smart(blob: Blob, onProgress?: (share: number) => void): Promise<Blob> 
     const fail = () => done(() => reject(new Error('worker')), true)
     const hear = (e: MessageEvent) => {
       if (e.data.id !== id) return
-      if (e.data.progress !== undefined) { wait(); onProgress?.(e.data.progress); return }
+      if (e.data.progress !== undefined) {
+        wait()
+        onProgress?.(e.data.progress)
+        return
+      }
       if (e.data.out) done(() => resolve(e.data.out))
       else done(() => reject(new Error(e.data.error)), true)
     }
@@ -68,10 +92,16 @@ function refine(smartOne: Pixels, raw: Pixels): Pixels {
   return bounds(joined).share > bounds(swept).share * 0.85 ? joined : swept
 }
 
-export interface Cutout { blob: Blob; simple: boolean }
+export interface Cutout {
+  blob: Blob
+  simple: boolean
+}
 
 /** One picture at a time, to keep memory low on phones. `ironed` pictures already have a plain, contrasting backdrop. */
-export function cutout(blob: Blob, { onProgress, ironed = false }: { onProgress?: (share: number) => void; ironed?: boolean } = {}): Promise<Cutout> {
+export function cutout(
+  blob: Blob,
+  { onProgress, ironed = false }: { onProgress?: (share: number) => void; ironed?: boolean } = {},
+): Promise<Cutout> {
   const job = line.then(async (): Promise<Cutout> => {
     const raw = await pixels(blob)
     // A picture that is already cut out (iPhone's "copy subject") only needs trimming.
@@ -84,7 +114,9 @@ export function cutout(blob: Blob, { onProgress, ironed = false }: { onProgress?
       try {
         const p = refine(await pixels(await smart(blob, onProgress)), raw)
         if (bounds(p).share > 0.02) return { blob: await trim(p), simple: false }
-      } catch { /* fall through to the simple method */ }
+      } catch {
+        /* fall through to the simple method */
+      }
     }
     if (!usable) throw new Error('The background could not be separated.')
     return { blob: await trim(sweep(plain)), simple: true }

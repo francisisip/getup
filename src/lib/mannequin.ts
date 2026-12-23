@@ -9,7 +9,10 @@ export function groups(items: Item[]): Item[][] {
     if (one && big.length < 3) big.push(one)
   }
   const order: CategoryId[] = ['layer', 'shoes', 'bag', 'hat', 'accessory', 'dress', 'top', 'bottom']
-  const rest = items.filter((i) => !big.includes(i)).sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category)).slice(0, 6)
+  const rest = items
+    .filter((i) => !big.includes(i))
+    .sort((a, b) => order.indexOf(a.category) - order.indexOf(b.category))
+    .slice(0, 6)
   // With pictures to spare, small pieces get their own too, which keeps more detail.
   if (big.length + rest.length <= 4) return [...big, ...rest].map((i) => [i])
   return [...big.map((i) => [i]), rest]

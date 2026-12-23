@@ -2,11 +2,28 @@ import { useId, useState } from 'react'
 import { CATEGORIES, OCCASIONS } from '../config'
 import type { Details } from '../types'
 
-const split = (s: string) => [...new Set(s.split(',').map((x) => x.trim()).filter(Boolean))]
+const split = (s: string) => [
+  ...new Set(
+    s
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+  ),
+]
 
 /** Tap suggestions, or type your own and press Enter. */
-export function Chips({ label, value, suggest, onChange, placeholder }: {
-  label: string; value: string[]; suggest: string[]; onChange: (v: string[]) => void; placeholder: string
+export function Chips({
+  label,
+  value,
+  suggest,
+  onChange,
+  placeholder,
+}: {
+  label: string
+  value: string[]
+  suggest: string[]
+  onChange: (v: string[]) => void
+  placeholder: string
 }) {
   const id = useId()
   const [text, setText] = useState('')
@@ -24,7 +41,13 @@ export function Chips({ label, value, suggest, onChange, placeholder }: {
           {all.map((c) => {
             const on = value.includes(c)
             return (
-              <button key={c} type="button" className="chip" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== c) : [...value, c])}>
+              <button
+                key={c}
+                type="button"
+                className="chip"
+                aria-pressed={on}
+                onClick={() => onChange(on ? value.filter((x) => x !== c) : [...value, c])}
+              >
                 {c}
               </button>
             )
@@ -32,54 +55,121 @@ export function Chips({ label, value, suggest, onChange, placeholder }: {
         </div>
       )}
       <div className="add-own">
-        <input id={id} aria-label={`Add to ${label.toLowerCase()}`} value={text} placeholder={placeholder} enterKeyHint="done" autoCapitalize="none"
-          onChange={(e) => setText(e.target.value)} onBlur={add}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+        <input
+          id={id}
+          aria-label={`Add to ${label.toLowerCase()}`}
+          value={text}
+          placeholder={placeholder}
+          enterKeyHint="done"
+          autoCapitalize="none"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={add}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              add()
+            }
+          }}
+        />
       </div>
     </fieldset>
   )
 }
 
-export function DetailsForm({ value, onChange, known }: {
+export function DetailsForm({
+  value,
+  onChange,
+  known,
+}: {
   value: Details
   onChange: (patch: Partial<Details>) => void
   /** Occasions, tags and brands already used elsewhere in the closet. */
   known: { occasions: string[]; tags: string[]; brands: string[] }
 }) {
   const id = useId()
-  const line = (key: 'brand' | 'pattern' | 'material', label: string, placeholder: string, listed?: string[]) => (
+  const line = (
+    key: 'brand' | 'pattern' | 'material',
+    label: string,
+    placeholder: string,
+    listed?: string[],
+  ) => (
     <div className="field">
       <label htmlFor={id + key}>{label}</label>
-      <input id={id + key} value={value[key]} placeholder={placeholder} list={listed ? id + key + 'l' : undefined} maxLength={40}
-        onChange={(e) => onChange({ [key]: e.target.value })} />
-      {listed && <datalist id={id + key + 'l'}>{listed.map((b) => <option key={b} value={b} />)}</datalist>}
+      <input
+        id={id + key}
+        value={value[key]}
+        placeholder={placeholder}
+        list={listed ? id + key + 'l' : undefined}
+        maxLength={40}
+        onChange={(e) => onChange({ [key]: e.target.value })}
+      />
+      {listed && (
+        <datalist id={id + key + 'l'}>
+          {listed.map((b) => (
+            <option key={b} value={b} />
+          ))}
+        </datalist>
+      )}
     </div>
   )
   return (
     <div className="form">
       <div className="field">
         <label htmlFor={id + 'name'}>Name</label>
-        <input id={id + 'name'} value={value.name} maxLength={80} placeholder="White linen shirt" onChange={(e) => onChange({ name: e.target.value })} />
+        <input
+          id={id + 'name'}
+          value={value.name}
+          maxLength={80}
+          placeholder="White linen shirt"
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
       </div>
       <fieldset className="field">
         <legend>Type</legend>
         <div className="chips">
           {CATEGORIES.map((c) => (
-            <button key={c.id} type="button" className="chip" aria-pressed={value.category === c.id} onClick={() => onChange({ category: c.id })}>{c.one}</button>
+            <button
+              key={c.id}
+              type="button"
+              className="chip"
+              aria-pressed={value.category === c.id}
+              onClick={() => onChange({ category: c.id })}
+            >
+              {c.one}
+            </button>
           ))}
         </div>
       </fieldset>
-      <Chips label="Wear it for" value={value.occasions} suggest={[...OCCASIONS, ...known.occasions]} placeholder="Add your own, like Church" onChange={(occasions) => onChange({ occasions })} />
+      <Chips
+        label="Wear it for"
+        value={value.occasions}
+        suggest={[...OCCASIONS, ...known.occasions]}
+        placeholder="Add your own, like Church"
+        onChange={(occasions) => onChange({ occasions })}
+      />
       <div className="pair">
         {line('brand', 'Brand', 'Uniqlo', known.brands)}
         <ColorField value={value.colors} onChange={(colors) => onChange({ colors })} />
         {line('pattern', 'Pattern', 'Striped')}
         {line('material', 'Material', 'Cotton')}
       </div>
-      <Chips label="Tags" value={value.tags} suggest={known.tags.slice(0, 12)} placeholder="Add a tag, like oversized" onChange={(tags) => onChange({ tags })} />
+      <Chips
+        label="Tags"
+        value={value.tags}
+        suggest={known.tags.slice(0, 12)}
+        placeholder="Add a tag, like oversized"
+        onChange={(tags) => onChange({ tags })}
+      />
       <div className="field">
         <label htmlFor={id + 'notes'}>Notes</label>
-        <textarea id={id + 'notes'} rows={2} value={value.notes} maxLength={500} placeholder="Size M, runs small" onChange={(e) => onChange({ notes: e.target.value })} />
+        <textarea
+          id={id + 'notes'}
+          rows={2}
+          value={value.notes}
+          maxLength={500}
+          placeholder="Size M, runs small"
+          onChange={(e) => onChange({ notes: e.target.value })}
+        />
       </div>
     </div>
   )
@@ -92,8 +182,16 @@ function ColorField({ value, onChange }: { value: string[]; onChange: (v: string
   return (
     <div className="field">
       <label htmlFor={id}>Colors</label>
-      <input id={id} value={text ?? value.join(', ')} placeholder="Navy, White"
-        onChange={(e) => { setText(e.target.value); onChange(split(e.target.value)) }} onBlur={() => setText(null)} />
+      <input
+        id={id}
+        value={text ?? value.join(', ')}
+        placeholder="Navy, White"
+        onChange={(e) => {
+          setText(e.target.value)
+          onChange(split(e.target.value))
+        }}
+        onBlur={() => setText(null)}
+      />
     </div>
   )
 }

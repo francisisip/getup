@@ -5,10 +5,18 @@ export const HEIGHT = 400 / 3
 
 /** Which pieces can be worn together. Anything not listed is one at a time. */
 const MOST: Partial<Record<CategoryId, number>> = { layer: 2, accessory: 3 }
-const CLASH: Partial<Record<CategoryId, CategoryId[]>> = { dress: ['top', 'bottom'], top: ['dress'], bottom: ['dress'] }
+const CLASH: Partial<Record<CategoryId, CategoryId[]>> = {
+  dress: ['top', 'bottom'],
+  top: ['dress'],
+  bottom: ['dress'],
+}
 
 /** A piece in the maker. Its place follows the layout until someone moves it. */
-export interface Placed { item: Item; locked?: boolean; moved?: Omit<Spot, 'item_id'> }
+export interface Placed {
+  item: Item
+  locked?: boolean
+  moved?: Omit<Spot, 'item_id'>
+}
 
 export function wear(placed: Placed[], item: Item): Placed[] {
   const clash = CLASH[item.category] ?? []
@@ -23,13 +31,24 @@ export function wear(placed: Placed[], item: Item): Placed[] {
 /** The next or previous piece of the same type, skipping the laundry and anything already on. */
 export function neighbor(placed: Placed[], item: Item, closet: Item[], step: 1 | -1): Item | undefined {
   const on = new Set(placed.map((p) => p.item.id))
-  const row = closet.filter((i) => i.category === item.category && (i.id === item.id || (!i.in_laundry && !on.has(i.id))))
+  const row = closet.filter(
+    (i) => i.category === item.category && (i.id === item.id || (!i.in_laundry && !on.has(i.id))),
+  )
   if (row.length < 2) return undefined
   return row[(row.findIndex((i) => i.id === item.id) + step + row.length) % row.length]
 }
 
 type Box = [cx: number, cy: number, w: number, h: number]
-const DEPTH: Record<CategoryId, number> = { layer: 1, bottom: 2, dress: 2, top: 3, shoes: 4, hat: 5, bag: 6, accessory: 7 }
+const DEPTH: Record<CategoryId, number> = {
+  layer: 1,
+  bottom: 2,
+  dress: 2,
+  top: 3,
+  shoes: 4,
+  hat: 5,
+  bag: 6,
+  accessory: 7,
+}
 
 /** Lays the pieces out from head to toe, with the layer beside them. `ratio` is width divided by height. */
 export function arrange(placed: Placed[], ratio: (i: Item) => number): Spot[] {
@@ -56,29 +75,66 @@ export function arrange(placed: Placed[], ratio: (i: Item) => number): Spot[] {
     const [cx, cy, w, h] = boxes[item.category]
     const step: [number, number] = item.category === 'layer' ? [6, 38] : beside ? [15, 0] : [0, -16]
     return {
-      item_id: item.id, x: cx + nth * step[0], y: cy + nth * step[1],
-      w: Math.min(w, h * ratio(item)), z: DEPTH[item.category] * 10 + nth,
+      item_id: item.id,
+      x: cx + nth * step[0],
+      y: cy + nth * step[1],
+      w: Math.min(w, h * ratio(item)),
+      z: DEPTH[item.category] * 10 + nth,
     }
   })
 }
 
-const NEUTRAL = new Set(['black', 'white', 'gray', 'grey', 'cream', 'beige', 'navy', 'brown', 'tan', 'khaki', 'denim'])
+const NEUTRAL = new Set([
+  'black',
+  'white',
+  'gray',
+  'grey',
+  'cream',
+  'beige',
+  'navy',
+  'brown',
+  'tan',
+  'khaki',
+  'denim',
+])
 
 /** Lower is better: too many colors, clashing patterns and pieces worn this week count against a mix. */
 export function fuss(items: Item[], recent: Set<string>): number {
-  const colors = new Set(items.map((i) => (i.colors[0] ?? '').toLowerCase()).filter((c) => c && !NEUTRAL.has(c)))
+  const colors = new Set(
+    items.map((i) => (i.colors[0] ?? '').toLowerCase()).filter((c) => c && !NEUTRAL.has(c)),
+  )
   const patterns = items.filter((i) => i.pattern && !/^(plain|solid|none)$/i.test(i.pattern)).length
-  return Math.max(0, colors.size - 2) * 2 + Math.max(0, patterns - 1) * 3 + items.filter((i) => recent.has(i.id)).length * 0.7
+  return (
+    Math.max(0, colors.size - 2) * 2 +
+    Math.max(0, patterns - 1) * 3 +
+    items.filter((i) => recent.has(i.id)).length * 0.7
+  )
 }
 
 const ALWAYS = 1
-const CHANCE: Record<CategoryId, number> = { hat: 0.25, top: ALWAYS, layer: 0.4, dress: 0, bottom: ALWAYS, shoes: ALWAYS, bag: 0.6, accessory: 0.35 }
+const CHANCE: Record<CategoryId, number> = {
+  hat: 0.25,
+  top: ALWAYS,
+  layer: 0.4,
+  dress: 0,
+  bottom: ALWAYS,
+  shoes: ALWAYS,
+  bag: 0.6,
+  accessory: 0.35,
+}
 
 /** Mixes a new outfit around the locked pieces. Returns the types it found nothing for. */
-export function shuffle(placed: Placed[], closet: Item[], occasion: string, recent: Set<string>, random = Math.random) {
+export function shuffle(
+  placed: Placed[],
+  closet: Item[],
+  occasion: string,
+  recent: Set<string>,
+  random = Math.random,
+) {
   const locked = placed.filter((p) => p.locked)
   const before = new Set(placed.map((p) => p.item.id))
-  const pool = (c: CategoryId) => closet.filter((i) => i.category === c && !i.in_laundry && (!occasion || i.occasions.includes(occasion)))
+  const pool = (c: CategoryId) =>
+    closet.filter((i) => i.category === c && !i.in_laundry && (!occasion || i.occasions.includes(occasion)))
   const isLocked = (c: CategoryId) => locked.some((p) => p.item.category === c)
   const pick = (from: Item[]) => {
     const fresh = from.filter((i) => !before.has(i.id))
@@ -104,14 +160,20 @@ export function shuffle(placed: Placed[], closet: Item[], occasion: string, rece
   const best = all.reduce((a, b) => (score(b) < score(a) ? b : a))
   const next: Placed[] = [...locked, ...best.map((item) => ({ item }))]
   const worn = new Set(next.map((p) => p.item.category))
-  const missing = (['top', 'bottom', 'shoes'] as CategoryId[]).filter((c) => !worn.has(c) && !(worn.has('dress') && c !== 'shoes'))
+  const missing = (['top', 'bottom', 'shoes'] as CategoryId[]).filter(
+    (c) => !worn.has(c) && !(worn.has('dress') && c !== 'shoes'),
+  )
   return { next, missing }
 }
 
 /** The date where the person is, not in UTC. */
-export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const dayOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const today = () => dayOf(new Date())
-export const readDay = (day: string, options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }) => {
+export const readDay = (
+  day: string,
+  options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' },
+) => {
   const [y, m, d] = day.split('-').map(Number)
   return new Date(y, m - 1, d).toLocaleDateString(undefined, options)
 }
@@ -120,7 +182,9 @@ export function recentlyWorn(wears: Wear[], days = 7) {
   const now = new Date()
   const from = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days))
   const until = dayOf(now)
-  return new Set(wears.filter((w) => w.day >= from && w.day <= until).flatMap((w) => w.pieces.map((p) => p.item_id)))
+  return new Set(
+    wears.filter((w) => w.day >= from && w.day <= until).flatMap((w) => w.pieces.map((p) => p.item_id)),
+  )
 }
 
 /** "Worn twice, last on Monday, December 21" */
@@ -134,7 +198,9 @@ export function wornLine(days: string[]) {
 
 /** A starting name such as "White tee and dark jeans". */
 export function suggestName(items: Item[]) {
-  const main = (['dress', 'top', 'bottom', 'layer', 'shoes'] as CategoryId[]).flatMap((c) => items.filter((i) => i.category === c)).slice(0, 2)
+  const main = (['dress', 'top', 'bottom', 'layer', 'shoes'] as CategoryId[])
+    .flatMap((c) => items.filter((i) => i.category === c))
+    .slice(0, 2)
   const [a, b] = main.length ? main : items
   if (!a) return ''
   return (b ? `${a.name} and ${b.name.charAt(0).toLowerCase()}${b.name.slice(1)}` : a.name).slice(0, 80)

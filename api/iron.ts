@@ -20,9 +20,12 @@ export async function POST(req: Request): Promise<Response> {
 
   const backdrop = req.headers.get('x-backdrop') === 'gray' ? 'gray' : 'white'
   const photo = new Blob([image as Uint8Array<ArrayBuffer>], { type: req.headers.get('content-type')! })
-  return draw({ prompt: prompt(backdrop), images: [photo], width: 1024, height: 1024, model: env('IRON_MODEL') }, {
-    slow: 'Ironing took too long. Try again.',
-    usedUp: 'The free ironing allowance is used up for today. Save it as it is and iron it tomorrow.',
-    failed: 'Ironing did not work this time. Try again.',
-  })
+  return draw(
+    { prompt: prompt(backdrop), images: [photo], width: 1024, height: 1024, model: env('IRON_MODEL') },
+    {
+      slow: 'Ironing took too long. Try again.',
+      usedUp: 'The free ironing allowance is used up for today. Save it as it is and iron it tomorrow.',
+      failed: 'Ironing did not work this time. Try again.',
+    },
+  )
 }

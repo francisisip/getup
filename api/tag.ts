@@ -20,7 +20,13 @@ const list = { type: 'ARRAY', items: text }
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
-    name: text, category: { type: 'STRING', enum: CATEGORIES }, brand: text, colors: list, pattern: text, material: text, tags: list,
+    name: text,
+    category: { type: 'STRING', enum: CATEGORIES },
+    brand: text,
+    colors: list,
+    pattern: text,
+    material: text,
+    tags: list,
     occasions: { type: 'ARRAY', items: { type: 'STRING', enum: OCCASIONS } },
   },
   required: ['name', 'category', 'brand', 'colors', 'pattern', 'material', 'tags', 'occasions'],
@@ -53,28 +59,44 @@ export async function POST(req: Request): Promise<Response> {
   if (image instanceof Response) return image
 
   const model = env('TAG_MODEL') ?? 'gemini-3.1-flash-lite'
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [
-        { inlineData: { mimeType: req.headers.get('content-type'), data: Buffer.from(image).toString('base64') } },
-        { text: PROMPT },
-      ] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA },
-    }),
-    signal: AbortSignal.timeout(25_000),
-  }).catch(() => null)
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                inlineData: {
+                  mimeType: req.headers.get('content-type'),
+                  data: Buffer.from(image).toString('base64'),
+                },
+              },
+              { text: PROMPT },
+            ],
+          },
+        ],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA },
+      }),
+      signal: AbortSignal.timeout(25_000),
+    },
+  ).catch(() => null)
   if (!res) return fail(504, 'Naming took too long. Fill it in yourself or try again.')
   if (!res.ok) {
     console.error('Gemini', res.status, (await res.text()).slice(0, 300))
-    if (res.status === 429) return fail(429, 'The free naming allowance is used up for now. Fill this one in yourself.')
+    if (res.status === 429)
+      return fail(429, 'The free naming allowance is used up for now. Fill this one in yourself.')
     return fail(502, 'Automatic naming did not work. Fill it in yourself.')
   }
   try {
     const out = await res.json()
     const answer = (out.candidates[0].content.parts as { text?: string; thought?: boolean }[])
-      .filter((p) => p.text && !p.thought).map((p) => p.text).join('')
+      .filter((p) => p.text && !p.thought)
+      .map((p) => p.text)
+      .join('')
     return Response.json(tidy(JSON.parse(answer)))
   } catch {
     return fail(502, 'Automatic naming did not work. Fill it in yourself.')

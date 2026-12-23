@@ -24,9 +24,14 @@ export function App() {
     const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => data.subscription.unsubscribe()
   }, [])
-  useEffect(() => { if (!HAS_CLOUD) void deviceStore().then(setDevice) }, [])
+  useEffect(() => {
+    if (!HAS_CLOUD) void deviceStore().then(setDevice)
+  }, [])
 
-  const store = useMemo(() => (HAS_CLOUD ? (userId ? cloudStore(supabase!, userId) : null) : device), [userId, device])
+  const store = useMemo(
+    () => (HAS_CLOUD ? (userId ? cloudStore(supabase!, userId) : null) : device),
+    [userId, device],
+  )
   const refresh = useCallback(async () => {
     if (!store) return
     setError('')
@@ -43,9 +48,11 @@ export function App() {
         setWears(w)
         setOutfitsNote('')
       } catch (e) {
-        setOutfitsNote(e instanceof NeedsUpdate
-          ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
-          : 'They could not be loaded. Check your internet and reload this page.')
+        setOutfitsNote(
+          e instanceof NeedsUpdate
+            ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
+            : 'They could not be loaded. Check your internet and reload this page.',
+        )
       }
       // Only a memory aid for the stylist, so the app is fine without it.
       setPasses(await store.passes().catch(() => []))
@@ -54,17 +61,42 @@ export function App() {
       setError(e instanceof Error ? e.message : 'Unknown problem')
     }
   }, [store])
-  useEffect(() => { setItems(undefined); void refresh() }, [refresh])
+  useEffect(() => {
+    setItems(undefined)
+    void refresh()
+  }, [refresh])
 
   if (HAS_CLOUD && session === null) return <SignIn />
-  if (error) return (
-    <main className="signin"><h1>Your closet didn't open</h1><p>{error}</p><button className="button hot" onClick={() => void refresh()}>Try again</button></main>
-  )
-  if (!store || !items) return <main className="loading" role="status">Opening your closet…</main>
+  if (error)
+    return (
+      <main className="signin">
+        <h1>Your closet didn't open</h1>
+        <p>{error}</p>
+        <button className="button hot" onClick={() => void refresh()}>
+          Try again
+        </button>
+      </main>
+    )
+  if (!store || !items)
+    return (
+      <main className="loading" role="status">
+        Opening your closet…
+      </main>
+    )
   return (
     <StoreContext.Provider value={store}>
-      <Home items={items} setItems={(fn) => setItems((all) => fn(all ?? []))} outfits={outfits} setOutfits={setOutfits}
-        wears={wears} setWears={setWears} passes={passes} setPasses={setPasses} outfitsNote={outfitsNote} email={session?.user.email} />
+      <Home
+        items={items}
+        setItems={(fn) => setItems((all) => fn(all ?? []))}
+        outfits={outfits}
+        setOutfits={setOutfits}
+        wears={wears}
+        setWears={setWears}
+        passes={passes}
+        setPasses={setPasses}
+        outfitsNote={outfitsNote}
+        email={session?.user.email}
+      />
     </StoreContext.Provider>
   )
 }

@@ -6,8 +6,22 @@ import { OutfitPicture } from './OutfitPicture'
 import { useStore } from './Pic'
 import { Sheet } from './Sheet'
 
-function DaySheet({ day, wears, outfits, items, onWorn, onUnworn, onClose }: {
-  day: string; wears: Wear[]; outfits: Outfit[]; items: Map<string, Item>; onWorn: (w: Wear) => void; onUnworn: (id: string) => void; onClose: () => void
+function DaySheet({
+  day,
+  wears,
+  outfits,
+  items,
+  onWorn,
+  onUnworn,
+  onClose,
+}: {
+  day: string
+  wears: Wear[]
+  outfits: Outfit[]
+  items: Map<string, Item>
+  onWorn: (w: Wear) => void
+  onUnworn: (id: string) => void
+  onClose: () => void
 }) {
   const store = useStore()
   const [busy, setBusy] = useState(false)
@@ -15,7 +29,13 @@ function DaySheet({ day, wears, outfits, items, onWorn, onUnworn, onClose }: {
   const attempt = async (fn: () => Promise<void>) => {
     setBusy(true)
     setError('')
-    try { await fn() } catch (e) { setError(`That didn't work. ${e instanceof Error ? e.message : ''}`) } finally { setBusy(false) }
+    try {
+      await fn()
+    } catch (e) {
+      setError(`That didn't work. ${e instanceof Error ? e.message : ''}`)
+    } finally {
+      setBusy(false)
+    }
   }
   const left = outfits.filter((o) => !wears.some((w) => w.outfit_id === o.id))
   return (
@@ -24,28 +44,70 @@ function DaySheet({ day, wears, outfits, items, onWorn, onUnworn, onClose }: {
         <div key={w.id} className="worn">
           <OutfitPicture pieces={w.pieces} items={items} />
           <p>{w.name}</p>
-          <button type="button" className="round" disabled={busy} aria-label={`Remove ${w.name}`} onClick={() => attempt(async () => { await store.removeWear(w.id); onUnworn(w.id) })}><Bin /></button>
+          <button
+            type="button"
+            className="round"
+            disabled={busy}
+            aria-label={`Remove ${w.name}`}
+            onClick={() =>
+              attempt(async () => {
+                await store.removeWear(w.id)
+                onUnworn(w.id)
+              })
+            }
+          >
+            <Bin />
+          </button>
         </div>
       ))}
-      {error && <p className="warn" role="alert">{error}</p>}
+      {error && (
+        <p className="warn" role="alert">
+          {error}
+        </p>
+      )}
       <h3>{day > today() ? 'Plan an outfit' : wears.length ? 'Add another outfit' : 'What did you wear?'}</h3>
       {left.length ? (
         <div className="scroller day-looks">
           {left.map((o) => (
-            <button key={o.id} type="button" className="look" disabled={busy}
-              onClick={() => attempt(async () => onWorn(await store.addWear({ day, outfit_id: o.id, name: o.name, pieces: o.pieces })))}>
+            <button
+              key={o.id}
+              type="button"
+              className="look"
+              disabled={busy}
+              onClick={() =>
+                attempt(async () =>
+                  onWorn(await store.addWear({ day, outfit_id: o.id, name: o.name, pieces: o.pieces })),
+                )
+              }
+            >
               <OutfitPicture pieces={o.pieces} items={items} />
               <span className="look-name">{o.name}</span>
             </button>
           ))}
         </div>
-      ) : <p className="hint">{outfits.length ? 'All your outfits are already on this day.' : 'Save an outfit first, then you can add it here.'}</p>}
+      ) : (
+        <p className="hint">
+          {outfits.length
+            ? 'All your outfits are already on this day.'
+            : 'Save an outfit first, then you can add it here.'}
+        </p>
+      )}
     </Sheet>
   )
 }
 
-export function CalendarView({ wears, outfits, items, onWorn, onUnworn }: {
-  wears: Wear[]; outfits: Outfit[]; items: Map<string, Item>; onWorn: (w: Wear) => void; onUnworn: (id: string) => void
+export function CalendarView({
+  wears,
+  outfits,
+  items,
+  onWorn,
+  onUnworn,
+}: {
+  wears: Wear[]
+  outfits: Outfit[]
+  items: Map<string, Item>
+  onWorn: (w: Wear) => void
+  onUnworn: (id: string) => void
 }) {
   const now = new Date()
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
@@ -58,23 +120,41 @@ export function CalendarView({ wears, outfits, items, onWorn, onUnworn }: {
   const turn = (by: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + by, 1))
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
   const days = Array.from({ length }, (_, i) => dayOf(new Date(month.getFullYear(), month.getMonth(), i + 1)))
-  const week = Array.from({ length: 7 }, (_, i) => new Date(2026, 1, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }))
+  const week = Array.from({ length: 7 }, (_, i) =>
+    new Date(2026, 1, 1 + i).toLocaleDateString(undefined, { weekday: 'short' }),
+  )
   const count = days.filter((d) => byDay.has(d) && d <= today()).length
 
   return (
     <section className="calendar">
       <div className="month">
-        <button type="button" className="round" aria-label="Previous month" onClick={() => turn(-1)}><Back /></button>
+        <button type="button" className="round" aria-label="Previous month" onClick={() => turn(-1)}>
+          <Back />
+        </button>
         <h2 aria-live="polite">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
-        <button type="button" className="round" aria-label="Next month" onClick={() => turn(1)}><Next /></button>
+        <button type="button" className="round" aria-label="Next month" onClick={() => turn(1)}>
+          <Next />
+        </button>
       </div>
       <div className="days">
-        {week.map((w) => <span key={w} className="weekday">{w}</span>)}
+        {week.map((w) => (
+          <span key={w} className="weekday">
+            {w}
+          </span>
+        ))}
         {days.map((d, i) => {
           const worn = byDay.get(d)
           return (
-            <button key={d} type="button" className="day" data-today={d === today()} data-ahead={d > today()} style={i === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined}
-              aria-label={`${readDay(d)}${worn ? `, ${worn.map((w) => w.name).join(' and ')}` : ''}`} onClick={() => setOpen(d)}>
+            <button
+              key={d}
+              type="button"
+              className="day"
+              data-today={d === today()}
+              data-ahead={d > today()}
+              style={i === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined}
+              aria-label={`${readDay(d)}${worn ? `, ${worn.map((w) => w.name).join(' and ')}` : ''}`}
+              onClick={() => setOpen(d)}
+            >
               <span className="date">{i + 1}</span>
               {worn && <OutfitPicture pieces={worn[0].pieces} items={items} />}
               {worn && worn.length > 1 && <span className="more">+{worn.length - 1}</span>}
@@ -82,8 +162,23 @@ export function CalendarView({ wears, outfits, items, onWorn, onUnworn }: {
           )
         })}
       </div>
-      <p className="hint">{count ? `${count} ${count === 1 ? 'day' : 'days'} logged this month.` : 'Tap a day to log what you wore, or to plan ahead.'}</p>
-      {open && <DaySheet key={open} day={open} wears={byDay.get(open) ?? []} outfits={outfits} items={items} onWorn={onWorn} onUnworn={onUnworn} onClose={() => setOpen('')} />}
+      <p className="hint">
+        {count
+          ? `${count} ${count === 1 ? 'day' : 'days'} logged this month.`
+          : 'Tap a day to log what you wore, or to plan ahead.'}
+      </p>
+      {open && (
+        <DaySheet
+          key={open}
+          day={open}
+          wears={byDay.get(open) ?? []}
+          outfits={outfits}
+          items={items}
+          onWorn={onWorn}
+          onUnworn={onUnworn}
+          onClose={() => setOpen('')}
+        />
+      )}
     </section>
   )
 }

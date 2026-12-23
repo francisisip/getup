@@ -31,9 +31,19 @@ export interface NewImages {
 }
 
 /** One piece in an outfit picture. The picture is 100 wide and 400/3 high; x and y are the piece's center. */
-export interface Spot { item_id: string; x: number; y: number; w: number; z: number }
+export interface Spot {
+  item_id: string
+  x: number
+  y: number
+  w: number
+  z: number
+}
 
-export interface OutfitDraft { name: string; occasions: string[]; pieces: Spot[] }
+export interface OutfitDraft {
+  name: string
+  occasions: string[]
+  pieces: Spot[]
+}
 export interface Outfit extends OutfitDraft {
   id: string
   created_at: string
@@ -42,11 +52,24 @@ export interface Outfit extends OutfitDraft {
   model_key?: string | null
 }
 
-export interface WearDraft { day: string; outfit_id: string | null; name: string; pieces: Spot[] }
-export interface Wear extends WearDraft { id: string; created_at: string }
+export interface WearDraft {
+  day: string
+  outfit_id: string | null
+  name: string
+  pieces: Spot[]
+}
+export interface Wear extends WearDraft {
+  id: string
+  created_at: string
+}
 
 /** A suggestion that was turned down. */
-export interface Pass { id: string; item_ids: string[]; reason: string; created_at: string }
+export interface Pass {
+  id: string
+  item_ids: string[]
+  reason: string
+  created_at: string
+}
 
 export interface Store {
   outfits(): Promise<Outfit[]>
@@ -71,7 +94,15 @@ export interface Store {
 }
 
 export const EMPTY: Details = {
-  name: '', category: 'top', brand: '', colors: [], pattern: '', material: '', tags: [], occasions: [], notes: '',
+  name: '',
+  category: 'top',
+  brand: '',
+  colors: [],
+  pattern: '',
+  material: '',
+  tags: [],
+  occasions: [],
+  notes: '',
 }
 
 export const pathOf = (item: Item) =>

@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "check": "prettier --check . && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/gabarito": "^5.3.1",
@@ -24,6 +26,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "prettier": "^3.10.3",
     "typescript": "5.9",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

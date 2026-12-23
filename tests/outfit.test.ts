@@ -1,18 +1,49 @@
 import { expect, test } from 'vitest'
 import type { CategoryId } from '../src/config'
-import { HEIGHT, arrange, dayOf, fuss, neighbor, recentlyWorn, shuffle, suggestName, wear, type Placed } from '../src/lib/outfit'
+import {
+  HEIGHT,
+  arrange,
+  dayOf,
+  fuss,
+  neighbor,
+  recentlyWorn,
+  shuffle,
+  suggestName,
+  wear,
+  type Placed,
+} from '../src/lib/outfit'
 import { groups } from '../src/lib/mannequin'
 import { askFor, ideasFrom, keyOf } from '../src/lib/stylist'
 import type { Item } from '../src/types'
 
 let n = 0
 const make = (category: CategoryId, more: Partial<Item> = {}): Item => ({
-  id: `${category}${++n}`, name: `${category} ${n}`, category, brand: '', colors: ['Black'], pattern: 'Plain', material: '', tags: [], occasions: [], notes: '',
-  in_laundry: false, picture: 'original', original_path: '', shown_path: null, created_at: '', ...more,
+  id: `${category}${++n}`,
+  name: `${category} ${n}`,
+  category,
+  brand: '',
+  colors: ['Black'],
+  pattern: 'Plain',
+  material: '',
+  tags: [],
+  occasions: [],
+  notes: '',
+  in_laundry: false,
+  picture: 'original',
+  original_path: '',
+  shown_path: null,
+  created_at: '',
+  ...more,
 })
 const kinds = (p: Placed[]) => p.map((x) => x.item.category).sort()
 /** Repeatable random numbers. */
-const dice = (seed: number) => { seed *= 7919; return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647 } }
+const dice = (seed: number) => {
+  seed *= 7919
+  return () => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+}
 
 test('a new top takes the old one’s place, and a dress replaces both halves', () => {
   let p = wear(wear([], make('top')), make('bottom'))
@@ -29,8 +60,24 @@ test('a replaced piece keeps the spot you dragged it to', () => {
   expect(wear([{ item: make('top'), moved }], make('top'))[0].moved).toEqual(moved)
 })
 test('every layout stays inside the picture, in order from head to toe', () => {
-  const all: CategoryId[] = ['hat', 'top', 'layer', 'layer', 'bottom', 'shoes', 'bag', 'accessory', 'accessory', 'accessory']
-  for (const set of [all, all.filter((c) => c !== 'layer'), ['dress', 'shoes', 'bag'] as CategoryId[], ['top', 'bottom'] as CategoryId[]]) {
+  const all: CategoryId[] = [
+    'hat',
+    'top',
+    'layer',
+    'layer',
+    'bottom',
+    'shoes',
+    'bag',
+    'accessory',
+    'accessory',
+    'accessory',
+  ]
+  for (const set of [
+    all,
+    all.filter((c) => c !== 'layer'),
+    ['dress', 'shoes', 'bag'] as CategoryId[],
+    ['top', 'bottom'] as CategoryId[],
+  ]) {
     for (const ratio of [0.4, 0.9, 2.2]) {
       const placed = set.map((c) => ({ item: make(c) }))
       const spots = arrange(placed, () => ratio)
@@ -50,14 +97,24 @@ test('shuffle keeps locked pieces, skips the laundry and respects the occasion',
   const office = { occasions: ['Office'] }
   const keep = make('top')
   const closet = [
-    keep, make('top', office), make('bottom', office), make('bottom', { ...office, in_laundry: true }), make('bottom'),
-    make('shoes', office), make('shoes'), make('dress', office), make('bag'),
+    keep,
+    make('top', office),
+    make('bottom', office),
+    make('bottom', { ...office, in_laundry: true }),
+    make('bottom'),
+    make('shoes', office),
+    make('shoes'),
+    make('dress', office),
+    make('bag'),
   ]
   for (let seed = 1; seed < 80; seed++) {
     const { next, missing } = shuffle([{ item: keep, locked: true }], closet, 'Office', new Set(), dice(seed))
     expect(next.filter((p) => p.item.category === 'top').map((p) => p.item)).toEqual([keep])
     expect(kinds(next)).not.toContain('dress')
-    for (const p of next.slice(1)) { expect(p.item.occasions).toContain('Office'); expect(p.item.in_laundry).toBe(false) }
+    for (const p of next.slice(1)) {
+      expect(p.item.occasions).toContain('Office')
+      expect(p.item.in_laundry).toBe(false)
+    }
     expect(missing).toEqual([])
   }
 })
@@ -89,17 +146,37 @@ test('swapping goes around and skips the laundry', () => {
   expect(neighbor(on, a, [a, b], 1)).toBeUndefined()
 })
 test('names and days', () => {
-  expect(suggestName([make('shoes', { name: 'Loafers' }), make('bottom', { name: 'Dark jeans' }), make('top', { name: 'White tee' })])).toBe('White tee and dark jeans')
+  expect(
+    suggestName([
+      make('shoes', { name: 'Loafers' }),
+      make('bottom', { name: 'Dark jeans' }),
+      make('top', { name: 'White tee' }),
+    ]),
+  ).toBe('White tee and dark jeans')
   expect(dayOf(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05')
   const now = new Date()
-  const w = (ago: number, id: string) => ({ id, created_at: '', outfit_id: null, name: '', day: dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago)), pieces: [{ item_id: id, x: 0, y: 0, w: 1, z: 1 }] })
+  const w = (ago: number, id: string) => ({
+    id,
+    created_at: '',
+    outfit_id: null,
+    name: '',
+    day: dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago)),
+    pieces: [{ item_id: id, x: 0, y: 0, w: 1, z: 1 }],
+  })
   expect([...recentlyWorn([w(1, 'near'), w(20, 'far'), w(-3, 'planned')])]).toEqual(['near'])
 })
 
 const nothing = { outfits: [], passes: [], wears: [], seen: [] }
 test('the stylist gets words, not laundry, and must-have pieces come first', () => {
-  const [a, b, c] = [make('top', { name: 'Tee | odd\nname' }), make('bottom', { in_laundry: true }), make('dress', { in_laundry: true })]
-  const { pool, body } = askFor(' Date ', [a, b, c], [c], { ...nothing, passes: [{ id: '', created_at: '', item_ids: [a.id, 'deleted'], reason: 'Too formal' }] })
+  const [a, b, c] = [
+    make('top', { name: 'Tee | odd\nname' }),
+    make('bottom', { in_laundry: true }),
+    make('dress', { in_laundry: true }),
+  ]
+  const { pool, body } = askFor(' Date ', [a, b, c], [c], {
+    ...nothing,
+    passes: [{ id: '', created_at: '', item_ids: [a.id, 'deleted'], reason: 'Too formal' }],
+  })
   expect(pool).toEqual([c, a])
   expect(body.must).toEqual([1])
   expect(body.pieces[1].split(' | ')).toHaveLength(8)
@@ -119,7 +196,14 @@ test('suggestions follow the outfit rules, keep must-haves and never repeat', ()
 test('the mannequin gets at most four pictures, with nothing left out', () => {
   const cats = (g: Item[][]) => g.map((x) => x.map((i) => i.category))
   expect(cats(groups([make('shoes'), make('top'), make('bottom')]))).toEqual([['top'], ['bottom'], ['shoes']])
-  const full = (['hat', 'top', 'layer', 'layer', 'bottom', 'shoes', 'bag', 'accessory'] as CategoryId[]).map((c) => make(c))
-  expect(cats(groups(full))).toEqual([['top'], ['bottom'], ['layer'], ['layer', 'shoes', 'bag', 'hat', 'accessory']])
+  const full = (['hat', 'top', 'layer', 'layer', 'bottom', 'shoes', 'bag', 'accessory'] as CategoryId[]).map(
+    (c) => make(c),
+  )
+  expect(cats(groups(full))).toEqual([
+    ['top'],
+    ['bottom'],
+    ['layer'],
+    ['layer', 'shoes', 'bag', 'hat', 'accessory'],
+  ])
   expect(groups(full).flat()).toHaveLength(8)
 })
