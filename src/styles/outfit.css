@@ -1,0 +1,177 @@
+/* An outfit laid out flat. Pieces are placed in percentages, so it scales to any size. */
+.flat {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  isolation: isolate;
+  overflow: hidden;
+}
+.flat-piece,
+.frame {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.flat-piece img,
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.flat .pic-wait {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.85;
+}
+.flat > .pic-missing {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.tile > .flat {
+  width: 84%;
+}
+.outfit-stage {
+  padding: var(--s3);
+}
+.outfit-stage .flat {
+  width: auto;
+  height: 100%;
+}
+.on-model > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.model-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  height: 100%;
+  padding: var(--s3);
+  color: var(--on-tile-soft);
+  text-align: center;
+}
+.model-empty .button {
+  border-color: var(--on-tile);
+  background: var(--on-tile);
+  color: #fff;
+}
+.model-empty .hint {
+  color: inherit;
+}
+.mannequin {
+  width: 92px;
+  height: 200px;
+  opacity: 0.28;
+}
+.wear-on {
+  display: grid;
+  gap: var(--s3);
+}
+.piece-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.piece-list li {
+  border-top: 1px solid var(--line);
+}
+.piece-list li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.piece-list button {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  padding: var(--s2) 0;
+}
+.piece-list small {
+  display: block;
+  color: var(--soft);
+}
+.mini {
+  flex: none;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 52px;
+  height: 64px;
+  padding: 6px;
+  background: var(--tile);
+}
+.mini img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+/* The stylist */
+.wish {
+  display: grid;
+  gap: var(--s4);
+  max-width: 640px;
+}
+.wish > label {
+  font-size: var(--text-xl);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.wish > .button {
+  justify-self: start;
+  min-width: 200px;
+}
+.must {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+.must-piece {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.must-piece svg {
+  width: 18px;
+  height: 18px;
+}
+.ideas {
+  display: grid;
+  gap: var(--s5);
+  padding: var(--s5) 0;
+  scroll-margin-top: 60px;
+}
+.ideas article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: var(--s4);
+}
+.ideas .flat {
+  background: var(--tile);
+}
+.ideas article > div,
+.off {
+  display: grid;
+  gap: var(--s3);
+  align-content: start;
+}
+.idea-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+@media (min-width: 800px) {
+  .ideas article {
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: var(--s5);
+  }
+}

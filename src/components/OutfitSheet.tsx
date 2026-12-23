@@ -1,13 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { IS_PREVIEW } from '../config'
-import { AI_ON, dress } from '../lib/ai'
-import { today, readDay, wornLine } from '../lib/outfit'
-import { keyOf } from '../lib/stylist'
+import { useAttempt } from '../hooks/useAttempt'
+import { useMannequin } from '../hooks/useMannequin'
+import { AI_ON } from '../lib/ai'
+import { readDay, today, wornLine } from '../lib/outfit'
+import { sharePicture } from '../lib/share'
 import type { Item, Outfit, Wear } from '../types'
+import { Ask, Segments } from './Controls'
 import { Mannequin } from './Icons'
 import { OutfitPicture, drawOutfit } from './OutfitPicture'
-import { Pic, useBlobUrl, useStore } from './Pic'
+import { Pic, useStore } from './Pic'
 import { Sheet } from './Sheet'
+
+type View = 'flat' | 'model'
 
 export function OutfitSheet({
   outfit,
@@ -33,170 +38,92 @@ export function OutfitSheet({
   onClose: () => void
 }) {
   const store = useStore()
+  const { busy, error, attempt } = useAttempt()
   const [day, setDay] = useState(today())
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
   const [asking, setAsking] = useState(false)
+  const [view, setView] = useState<View>('flat')
+  /** A finished picture that needs one more tap before the phone allows sharing it. */
   const [file, setFile] = useState<File>()
+
+  const pieces = outfit.pieces.flatMap((s) => items.get(s.item_id) ?? [])
+  const mannequin = useMannequin(outfit, pieces, onPicture)
   const mine = wears.filter((w) => w.outfit_id === outfit.id)
   const onDay = mine.find((w) => w.day === day)
-  const here = outfit.pieces.flatMap((s) => items.get(s.item_id) ?? [])
-  const dirty = here.filter((i) => i.in_laundry)
-  const ahead = mine
+  const dirty = pieces.filter((i) => i.in_laundry)
+  const planned = mine
     .map((w) => w.day)
     .filter((d) => d > today())
-    .sort()
+    .sort()[0]
 
-  const [view, setView] = useState<'flat' | 'model'>('flat')
-  const [dressing, setDressing] = useState(false)
-  const [trouble, setTrouble] = useState('')
-  /** A picture that was made but could not be saved, so it isn't lost right away. */
-  const [unsaved, setUnsaved] = useState<Blob>()
-  const [saved, setSaved] = useState<string>()
-  const unsavedUrl = useBlobUrl(unsaved)
-  const live = useRef(true)
-  useEffect(() => {
-    live.current = true
-    return () => {
-      live.current = false
-    }
-  }, [])
-  useEffect(() => {
-    let on = true
-    setSaved(undefined)
-    if (outfit.model_path)
-      store.url(outfit.model_path).then(
-        (u) => on && setSaved(u),
-        () => on && setTrouble('The mannequin picture did not load.'),
-      )
-    return () => {
-      on = false
-    }
-  }, [store, outfit.model_path])
-  const modelUrl = unsavedUrl ?? saved
-  const key = keyOf(here)
-  const old = !unsaved && !!outfit.model_path && outfit.model_key !== key
-  const makeModel = async () => {
-    setDressing(true)
-    setTrouble('')
-    setFile(undefined)
-    try {
-      const picture = await dress(here, store)
-      if (live.current) setUnsaved(picture)
-      const next = await store.setModel(outfit, picture, key)
-      onPicture(next)
-      if (live.current) setUnsaved(undefined)
-    } catch (e) {
-      if (live.current) setTrouble(e instanceof Error ? e.message : 'The mannequin did not work. Try again.')
-    } finally {
-      if (live.current) setDressing(false)
-    }
-  }
-  const show = (to: 'flat' | 'model') => {
-    setView(to)
-    setFile(undefined)
-  }
-
-  const attempt = async (fn: () => Promise<void>) => {
-    setBusy(true)
-    setError('')
-    try {
-      await fn()
-    } catch (e) {
-      setError(`That didn't work. ${e instanceof Error ? e.message : ''}`)
-    } finally {
-      setBusy(false)
-    }
-  }
   const log = () =>
     attempt(async () => {
       if (onDay) {
         await store.removeWear(onDay.id)
         onUnworn(onDay.id)
-      } else
+      } else {
         onWorn(await store.addWear({ day, outfit_id: outfit.id, name: outfit.name, pieces: outfit.pieces }))
+      }
     })
-  const send = (f: File) => {
-    if (navigator.canShare?.({ files: [f] })) {
-      // iPhones only allow sharing right after a tap, so a slow picture needs a second one.
-      navigator.share({ files: [f] }).catch((e: Error) => {
-        if (e.name !== 'AbortError') setFile(f)
-      })
-      return
-    }
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(f)
-    a.download = f.name
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+  const dress = () => {
+    setFile(undefined)
+    void mannequin.make()
   }
-  const share = () => {
-    if (file) {
-      send(file)
-      return
-    }
-    void attempt(async () => {
-      const safe = outfit.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'outfit'
-      const model =
-        view === 'model'
-          ? (unsaved ?? (outfit.model_path ? await store.blob(outfit.model_path) : undefined))
-          : undefined
-      send(
-        model
-          ? new File([model], `${safe} on mannequin.jpg`, { type: 'image/jpeg' })
-          : new File([await drawOutfit(outfit.pieces, items, store)], `${safe}.png`, { type: 'image/png' }),
-      )
+  const makeFile = async () => {
+    const safe = outfit.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'outfit'
+    const model = view === 'model' ? await mannequin.picture() : undefined
+    return model
+      ? new File([model], `${safe} on mannequin.jpg`, { type: 'image/jpeg' })
+      : new File([await drawOutfit(outfit.pieces, items, store)], `${safe}.png`, { type: 'image/png' })
+  }
+  const share = () =>
+    attempt(async () => {
+      const ready = file ?? (await makeFile())
+      setFile((await sharePicture(ready)) ? undefined : ready)
     })
-  }
+
   const when = day === today() ? 'today' : `on ${readDay(day, { month: 'short', day: 'numeric' })}`
+  const logLabel = onDay
+    ? `Undo wearing it ${when}`
+    : day > today()
+      ? `Plan it ${when}`
+      : day === today()
+        ? 'Wear it today'
+        : `I wore it ${when}`
 
   return (
-    <Sheet title={outfit.name} wide onClose={onClose}>
+    <Sheet title={outfit.name} size="wide" onClose={onClose}>
       {asking && (
-        <div className="ask" role="alert">
-          <p>
-            Delete this outfit? The clothes stay in your closet, and days you wore it stay on the calendar.
-          </p>
-          <button
-            type="button"
-            className="button dark"
-            disabled={busy}
-            onClick={() =>
-              attempt(async () => {
-                await store.removeOutfit(outfit)
-                onRemoved()
-                onClose()
-              })
-            }
-          >
-            Delete
-          </button>
-          <button type="button" className="button light" onClick={() => setAsking(false)}>
-            Keep it
-          </button>
-        </div>
+        <Ask
+          question="Delete this outfit? The clothes stay in your closet, and days you wore it stay on the calendar."
+          yes="Delete"
+          no="Keep it"
+          busy={busy}
+          onYes={() =>
+            attempt(async () => {
+              await store.removeOutfit(outfit)
+              onRemoved()
+              onClose()
+            })
+          }
+          onNo={() => setAsking(false)}
+        />
       )}
       <div className="columns">
-        <div className="views">
-          <div className="stage outfit-stage" data-busy={dressing}>
+        <div className="picture">
+          <div className="stage outfit-stage" data-busy={mannequin.busy}>
             {view === 'flat' ? (
               <OutfitPicture pieces={outfit.pieces} items={items} label={outfit.name} />
             ) : (
               <div className="flat on-model">
-                {modelUrl ? (
-                  <img src={modelUrl} alt={`${outfit.name} on a mannequin`} />
+                {mannequin.url ? (
+                  <img src={mannequin.url} alt={`${outfit.name} on a mannequin`} />
                 ) : (
-                  !dressing &&
-                  (!outfit.model_path || trouble) && (
-                    <div className="model-empty">
-                      <Mannequin />
-                      {AI_ON ? (
-                        <button
-                          type="button"
-                          className="button hot"
-                          disabled={!here.length}
-                          onClick={() => void makeModel()}
-                        >
+                  <div className="model-empty">
+                    <Mannequin />
+                    {!mannequin.busy &&
+                      (!outfit.model_path || mannequin.trouble) &&
+                      (AI_ON ? (
+                        <button type="button" className="button" disabled={!pieces.length} onClick={dress}>
                           Dress the mannequin
                         </button>
                       ) : (
@@ -205,16 +132,10 @@ export function OutfitSheet({
                             ? 'The mannequin works in your real app, not in this preview.'
                             : 'The mannequin starts working once the app is connected.'}
                         </p>
-                      )}
-                    </div>
-                  )
-                )}
-                {dressing && !modelUrl && (
-                  <div className="model-empty">
-                    <Mannequin />
+                      ))}
                   </div>
                 )}
-                {dressing && (
+                {mannequin.busy && (
                   <p className="stage-status" role="status">
                     Dressing the mannequin…
                   </p>
@@ -222,91 +143,77 @@ export function OutfitSheet({
               </div>
             )}
           </div>
-          <div className="segments two" role="group" aria-label="View">
-            <button type="button" aria-pressed={view === 'flat'} onClick={() => show('flat')}>
-              Laid out
+          <Segments
+            label="View"
+            value={view}
+            options={[
+              { id: 'flat', label: 'Laid out' },
+              { id: 'model', label: 'On a mannequin' },
+            ]}
+            onChange={(v: View) => {
+              setView(v)
+              setFile(undefined)
+            }}
+          />
+          {view === 'model' && mannequin.trouble && (
+            <p className="warn" role="alert">
+              {mannequin.trouble}
+            </p>
+          )}
+          {view === 'model' && mannequin.url && !mannequin.busy && (
+            <p className="hint">
+              {mannequin.old
+                ? 'You changed this outfit after this picture was made.'
+                : 'AI drew this, so the fit and small details may differ from the real thing.'}
+            </p>
+          )}
+          {view === 'model' && mannequin.url && AI_ON && (
+            <button
+              type="button"
+              className="link"
+              disabled={mannequin.busy || !pieces.length}
+              onClick={dress}
+            >
+              {mannequin.old ? 'Update the picture' : 'Try again'}
             </button>
-            <button type="button" aria-pressed={view === 'model'} onClick={() => show('model')}>
-              On a mannequin
-            </button>
-          </div>
-          {view === 'model' && (
-            <>
-              {trouble && (
-                <p className="warn" role="alert">
-                  {trouble}
-                </p>
-              )}
-              {modelUrl && !dressing && (
-                <p className="hint">
-                  {old
-                    ? 'You changed this outfit after this picture was made.'
-                    : 'AI drew this, so the fit and small details may differ from the real thing.'}
-                </p>
-              )}
-              {modelUrl && AI_ON && (
-                <button
-                  type="button"
-                  className="quiet"
-                  disabled={dressing || !here.length}
-                  onClick={() => void makeModel()}
-                >
-                  {old ? 'Update the picture' : 'Try again'}
-                </button>
-              )}
-            </>
           )}
         </div>
-        <div className="facts">
-          <p>
-            <strong>{wornLine(mine.map((w) => w.day))}.</strong>
-            {ahead[0] && ` Planned for ${readDay(ahead[0])}.`}
-          </p>
-          {outfit.occasions.length > 0 && <p>For {outfit.occasions.join(', ')}</p>}
-          {dirty.length > 0 && <p className="warn">In the laundry: {dirty.map((i) => i.name).join(', ')}</p>}
+        <div className="stack">
+          <div>
+            <p>
+              {wornLine(mine.map((w) => w.day))}.{planned && ` Planned for ${readDay(planned)}.`}
+            </p>
+            {outfit.occasions.length > 0 && <p className="hint">For {outfit.occasions.join(', ')}</p>}
+            {dirty.length > 0 && (
+              <p className="warn">In the laundry: {dirty.map((i) => i.name).join(', ')}</p>
+            )}
+          </div>
           <div className="wear-on">
-            <label htmlFor="wear-day">Day</label>
             <input
-              id="wear-day"
               type="date"
+              aria-label="Day"
               value={day}
               onChange={(e) => e.target.value && setDay(e.target.value)}
             />
-            <button
-              type="button"
-              className={onDay ? 'button light' : 'button hot'}
-              disabled={busy}
-              onClick={log}
-            >
-              {onDay
-                ? `Undo wearing it ${when}`
-                : day > today()
-                  ? `Plan it ${when}`
-                  : `${day === today() ? 'Wear it' : 'I wore it'} ${when}`}
+            <button type="button" className={onDay ? 'button plain' : 'button'} disabled={busy} onClick={log}>
+              {logLabel}
             </button>
           </div>
           <ul className="piece-list">
-            {here.map((i) => (
+            {pieces.map((i) => (
               <li key={i.id}>
                 <button type="button" onClick={() => onPiece(i)}>
                   <span className="mini">
                     <Pic item={i} />
                   </span>
-                  {i.name}
+                  <span>
+                    {i.name}
+                    {i.brand && <small>{i.brand}</small>}
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
-          {!IS_PREVIEW && (
-            <button
-              type="button"
-              className="quiet"
-              disabled={busy || (view === 'model' && !modelUrl)}
-              onClick={share}
-            >
-              {file ? 'Picture ready, tap to share' : 'Share as a picture'}
-            </button>
-          )}
         </div>
       </div>
       <footer className="actions">
@@ -315,10 +222,20 @@ export function OutfitSheet({
             {error}
           </p>
         )}
-        <button type="button" className="button dark" disabled={!here.length} onClick={onEdit}>
-          Change outfit
+        <button type="button" className="button plain" disabled={!pieces.length} onClick={onEdit}>
+          Change
         </button>
-        <button type="button" className="button light" onClick={() => setAsking(true)}>
+        {!IS_PREVIEW && (
+          <button
+            type="button"
+            className="button plain"
+            disabled={busy || (view === 'model' && !mannequin.url)}
+            onClick={share}
+          >
+            {file ? 'Ready, tap to share' : 'Share'}
+          </button>
+        )}
+        <button type="button" className="link" onClick={() => setAsking(true)}>
           Delete
         </button>
       </footer>

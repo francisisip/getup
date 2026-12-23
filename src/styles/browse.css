@@ -1,0 +1,237 @@
+/* The closet and outfits read like a shop's page for clothes: big pictures, small captions, thin gaps. */
+.tile {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--tile);
+  color: var(--on-tile-soft);
+  overflow: hidden;
+}
+.tile > img {
+  max-width: 80%;
+  max-height: 80%;
+  object-fit: contain;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+/* Small things stay small, so a cap never looks as big as a coat. */
+.tile[data-cat='hat'] > img,
+.tile[data-cat='accessory'] > img {
+  max-width: 54%;
+  max-height: 46%;
+}
+.tile[data-cat='shoes'] > img {
+  max-width: 64%;
+}
+.tile[data-cat='bag'] > img {
+  max-width: 62%;
+  max-height: 64%;
+}
+/* A photo with its background still on fills the tile. */
+.tile > img.photo {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  object-fit: cover;
+}
+@media (hover: hover) {
+  .piece:hover .tile > img {
+    transform: scale(1.035);
+  }
+}
+.piece {
+  display: block;
+  align-self: start;
+  width: 100%;
+}
+.piece[data-away='true'] .tile > img {
+  opacity: 0.45;
+}
+.flag {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  color: var(--on-tile);
+  font-size: var(--text-s);
+}
+.caption {
+  display: block;
+  padding: 0 var(--s2) 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.tile + .caption {
+  padding-top: 10px;
+}
+.caption.soft {
+  color: var(--soft);
+}
+.pic-wait {
+  width: 40%;
+  height: 40%;
+}
+.pic-missing {
+  padding: var(--s3);
+  color: var(--on-tile-soft);
+  font-size: var(--text-s);
+  text-align: center;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4) 3px;
+}
+.grid .caption {
+  padding-left: 10px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--s4);
+  padding-inline: var(--gut);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  border-bottom: 1px solid var(--line);
+  color: var(--soft);
+}
+.search:focus-within {
+  border-color: var(--mark);
+}
+.search svg {
+  width: 20px;
+  height: 20px;
+}
+.search input {
+  flex: 1;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none !important;
+  color: var(--ink);
+  font-size: 1rem;
+  appearance: none;
+}
+.more-toggle {
+  text-decoration: none;
+}
+.types {
+  grid-column: 1 / -1;
+  gap: var(--s4);
+  margin-inline: calc(-1 * var(--gut));
+  padding: var(--s2) var(--gut);
+}
+.types.across {
+  margin: 0;
+}
+.more {
+  display: none;
+  grid-column: 1 / -1;
+  gap: var(--s4);
+  padding: var(--s2) 0 var(--s4);
+}
+.more[data-open='true'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.more .switch {
+  grid-column: 1 / -1;
+}
+.pick {
+  display: grid;
+}
+
+.wish-line {
+  max-width: 720px;
+  padding: var(--s4) var(--gut) var(--s4);
+}
+.wish-line label {
+  display: block;
+  font-size: var(--text-xl);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.wish-line div {
+  display: flex;
+  align-items: end;
+  margin-top: var(--s2);
+  border-bottom: 1px solid var(--edge);
+}
+.wish-line div:focus-within {
+  border-color: var(--mark);
+}
+.wish-line input {
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+@media (min-width: 560px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  }
+}
+@media (min-width: 800px) {
+  .browse {
+    display: grid;
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: var(--s6);
+    align-items: start;
+    padding: var(--s3) var(--gut) 0;
+  }
+  .filters {
+    position: sticky;
+    top: 92px;
+    display: block;
+    max-height: calc(100dvh - 92px);
+    padding: 0 0 var(--s5);
+    overflow-y: auto;
+  }
+  .filters .types {
+    display: grid;
+    gap: 0;
+    margin: var(--s4) 0;
+    padding: 0;
+    overflow: visible;
+  }
+  .filters .tab {
+    min-height: 34px;
+  }
+  .more-toggle {
+    display: none;
+  }
+  .more,
+  .more[data-open='true'] {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: var(--s2) 3px 0 0;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 36px 4px;
+  }
+  .browse .blank {
+    padding: 0;
+  }
+  .grid .caption {
+    padding-left: 0;
+  }
+  .page > .grid {
+    padding: var(--s3) var(--gut) 0;
+  }
+  .wish-line {
+    padding-top: var(--s4);
+    padding-bottom: var(--s5);
+  }
+  .wish-line label {
+    font-size: 2.25rem;
+  }
+}

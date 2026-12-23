@@ -1,9 +1,13 @@
 import { useState } from 'react'
+import { CATEGORIES } from '../config'
+import { useAttempt } from '../hooks/useAttempt'
 import { imagesOf, useDrafts } from '../lib/drafts'
 import { compact } from '../lib/image'
-import type { Details, Item } from '../types'
+import type { Details, Item, Outfit } from '../types'
 import type { Known } from './AddSheet'
+import { Ask, Switch } from './Controls'
 import { DetailsForm } from './DetailsForm'
+import { OutfitPicture } from './OutfitPicture'
 import { Pic, useStore } from './Pic'
 import { PicturePicker } from './PicturePicker'
 import { Sheet } from './Sheet'
@@ -24,9 +28,11 @@ export function ItemSheet({
   item,
   known,
   worn,
-  inOutfits,
+  outfits,
+  items,
   onMix,
   onStyle,
+  onOutfit,
   onChanged,
   onRemoved,
   onClose,
@@ -35,80 +41,102 @@ export function ItemSheet({
   known: Known
   /** For example "Worn twice, last on Monday". */
   worn: string
-  inOutfits: number
+  /** The outfits it is part of. */
+  outfits: Outfit[]
+  items: Map<string, Item>
   onMix?: () => void
   onStyle?: () => void
+  onOutfit: (o: Outfit) => void
   onChanged: (i: Item) => void
   onRemoved: (i: Item) => void
   onClose: () => void
 }) {
   const store = useStore()
   const { drafts, start, drop, choose, ironAgain } = useDrafts()
+  const [editing, setEditing] = useState(false)
   const [form, setForm] = useState(() => detailsOf(item))
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const { busy, error, setError, attempt } = useAttempt()
   const [asking, setAsking] = useState<'' | 'delete' | 'leave'>('')
   const draft = drafts[0]
   const changed = !!draft || JSON.stringify(form) !== JSON.stringify(detailsOf(item))
 
-  const attempt = async (fn: () => Promise<void>) => {
-    setSaving(true)
+  const stopEditing = () => {
+    if (draft) drop(draft.id)
+    setForm(detailsOf(item))
     setError('')
-    try {
-      await fn()
-    } catch (e) {
-      setError(`That didn't work. ${e instanceof Error ? e.message : ''}`)
-    } finally {
-      setSaving(false)
-    }
+    setAsking('')
+    setEditing(false)
   }
-  const save = () =>
-    attempt(async () => {
-      if (!form.name.trim()) {
-        setError('Give it a name first.')
-        return
-      }
+  const save = () => {
+    if (!form.name.trim()) {
+      setError('Give it a name first.')
+      return
+    }
+    void attempt(async () => {
       let next = await store.update(item.id, { ...form, name: form.name.trim() })
       if (draft?.original) {
         const { picture, shown } = imagesOf(draft)
         next = await store.setPicture(next, picture, shown && (await compact(shown)))
       }
+      if (draft) drop(draft.id)
+      setForm(detailsOf(next))
       onChanged(next)
-      onClose()
+      setEditing(false)
     })
+  }
+
+  const facts = [
+    ['Type', CATEGORIES.find((c) => c.id === item.category)!.one],
+    ['Brand', item.brand],
+    [item.colors.length > 1 ? 'Colors' : 'Color', item.colors.join(', ')],
+    ['Pattern', item.pattern],
+    ['Material', item.material],
+    ['Wear it for', item.occasions.join(', ')],
+    ['Tags', item.tags.join(', ')],
+    ['Notes', item.notes],
+  ].filter(([, value]) => value)
 
   return (
-    <Sheet title={item.name} wide onClose={() => (changed ? setAsking('leave') : onClose())}>
-      {asking && (
-        <div className="ask" role="alert">
-          <p>
-            {asking === 'delete'
-              ? `Delete this piece and its pictures for good?${inOutfits ? ` It will also disappear from ${inOutfits === 1 ? 'an outfit' : `${inOutfits} outfits`}.` : ''}`
-              : 'Leave without saving your changes?'}
-          </p>
-          <button
-            type="button"
-            className="button dark"
-            disabled={saving}
-            onClick={() =>
-              asking === 'leave'
-                ? onClose()
-                : attempt(async () => {
-                    await store.remove(item)
-                    onRemoved(item)
-                    onClose()
-                  })
-            }
-          >
-            {asking === 'delete' ? 'Delete' : 'Leave'}
-          </button>
-          <button type="button" className="button light" onClick={() => setAsking('')}>
-            Keep it
-          </button>
-        </div>
+    <Sheet
+      title={editing ? 'Edit piece' : item.name}
+      size="wide"
+      onClose={() => {
+        if (!editing) onClose()
+        else if (changed) setAsking('leave')
+        else stopEditing()
+      }}
+    >
+      {asking === 'leave' && (
+        <Ask
+          question="Leave without saving your changes?"
+          yes="Leave"
+          no="Keep editing"
+          onYes={stopEditing}
+          onNo={() => setAsking('')}
+        />
+      )}
+      {asking === 'delete' && (
+        <Ask
+          question={`Delete this piece and its pictures for good?${
+            outfits.length
+              ? ` It will also disappear from ${outfits.length === 1 ? 'an outfit' : `${outfits.length} outfits`}.`
+              : ''
+          }`}
+          yes="Delete"
+          no="Keep it"
+          busy={busy}
+          onYes={() =>
+            attempt(async () => {
+              await store.remove(item)
+              onRemoved(item)
+              onClose()
+            })
+          }
+          onNo={() => setAsking('')}
+        />
       )}
       <div className="columns">
-        <div>
+        <div className="picture">
           {draft ? (
             <>
               <PicturePicker
@@ -116,7 +144,7 @@ export function ItemSheet({
                 onChoose={(p) => choose(draft.id, p)}
                 onIronAgain={() => ironAgain(draft.id)}
               />
-              <button type="button" className="quiet" onClick={() => drop(draft.id)}>
+              <button type="button" className="link" onClick={() => drop(draft.id)}>
                 Keep the old picture
               </button>
             </>
@@ -125,39 +153,71 @@ export function ItemSheet({
               <div className="stage">
                 <Pic item={item} alt={item.name} />
               </div>
-              <button
-                type="button"
-                className="quiet"
-                onClick={() => attempt(async () => start([await store.blob(item.original_path)], form))}
-              >
-                Change the picture
-              </button>
+              {editing && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => attempt(async () => start([await store.blob(item.original_path)], form))}
+                >
+                  Change the picture
+                </button>
+              )}
             </>
           )}
-          <label className="switch">
-            <input
-              type="checkbox"
-              checked={item.in_laundry}
-              onChange={(e) => {
-                const on = e.target.checked
-                void attempt(async () => onChanged(await store.update(item.id, { in_laundry: on })))
-              }}
-            />
-            In the laundry
-          </label>
-          <p>{worn}.</p>
-          {onMix && !changed && (
-            <button type="button" className="button dark" onClick={onMix}>
-              Make an outfit with this
-            </button>
-          )}
-          {onStyle && !changed && (
-            <button type="button" className="quiet" onClick={onStyle}>
-              Ask the stylist about it
-            </button>
-          )}
         </div>
-        <DetailsForm value={form} known={known} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
+        {editing ? (
+          <DetailsForm value={form} known={known} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
+        ) : (
+          <div className="stack">
+            <p>{worn}.</p>
+            {(onMix || onStyle) && (
+              <div className="buttons">
+                {onMix && (
+                  <button type="button" className="button" onClick={onMix}>
+                    Make an outfit
+                  </button>
+                )}
+                {onStyle && (
+                  <button type="button" className="button plain" onClick={onStyle}>
+                    Ask the stylist
+                  </button>
+                )}
+              </div>
+            )}
+            <dl className="facts">
+              {facts.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <Switch
+              checked={item.in_laundry}
+              disabled={busy}
+              onChange={(in_laundry) =>
+                attempt(async () => onChanged(await store.update(item.id, { in_laundry })))
+              }
+            >
+              In the laundry
+            </Switch>
+            {outfits.length > 0 && (
+              <section>
+                <h3>{outfits.length === 1 ? 'In one outfit' : `In ${outfits.length} outfits`}</h3>
+                <div className="scroller strip">
+                  {outfits.map((o) => (
+                    <button key={o.id} type="button" className="piece" onClick={() => onOutfit(o)}>
+                      <span className="tile">
+                        <OutfitPicture pieces={o.pieces} items={items} />
+                      </span>
+                      <span className="caption">{o.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
       </div>
       <footer className="actions">
         {error && (
@@ -165,12 +225,37 @@ export function ItemSheet({
             {error}
           </p>
         )}
-        <button type="button" className="button hot" disabled={saving || !changed} onClick={save}>
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
-        <button type="button" className="button light" disabled={saving} onClick={() => setAsking('delete')}>
-          Delete
-        </button>
+        {editing ? (
+          <>
+            <button type="button" className="button" disabled={busy || !changed} onClick={save}>
+              {busy ? 'Saving…' : 'Save changes'}
+            </button>
+            <button
+              type="button"
+              className="button plain"
+              disabled={busy}
+              onClick={() => (changed ? setAsking('leave') : stopEditing())}
+            >
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="button plain"
+              onClick={() => {
+                setForm(detailsOf(item))
+                setEditing(true)
+              }}
+            >
+              Edit
+            </button>
+            <button type="button" className="link" disabled={busy} onClick={() => setAsking('delete')}>
+              Delete
+            </button>
+          </>
+        )}
       </footer>
     </Sheet>
   )

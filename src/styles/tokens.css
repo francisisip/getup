@@ -1,0 +1,70 @@
+/*
+ * Every color, size and duration in the app comes from here. docs/DESIGN.md explains the choices.
+ * --tile is what clothes are shown on. --mark is tailor's chalk: selection, today and focus only.
+ */
+:root,
+[data-colorway='chalk'] {
+  color-scheme: light;
+  --ground: #ffffff;
+  --tile: #f3f4f4;
+  --ink: #17191c;
+  --soft: #64686e;
+  --line: #e2e4e5;
+  --edge: #8b8f94;
+  --mark: #2c50c9;
+  --warn: #a32618;
+  --veil: rgb(23 25 28 / 0.32);
+}
+[data-colorway='flannel'] {
+  color-scheme: light;
+  --ground: #d6d5d1;
+  --tile: #e6e5e2;
+  --ink: #24221f;
+  --soft: #57544e;
+  --line: #c0beb8;
+  --edge: #7b7871;
+  --mark: #7a1f33;
+  --warn: #8c1f12;
+  --veil: rgb(36 34 31 / 0.4);
+}
+[data-colorway='midnight'] {
+  color-scheme: dark;
+  --ground: #12151d;
+  --tile: #aeb4c0;
+  --ink: #eceef2;
+  --soft: #a0a6b3;
+  --line: #2a2f3b;
+  --edge: #6d7484;
+  --mark: #9db4ff;
+  --warn: #ffab9c;
+  --veil: rgb(0 0 0 / 0.55);
+}
+:root {
+  /* Text on a tile, which stays light in every colorway. */
+  --on-tile: #17191c;
+  --on-tile-soft: #44484f;
+
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.25rem;
+  --text-xl: 1.75rem;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 20px;
+  --s5: 32px;
+  --s6: 56px;
+  --gut: 20px;
+
+  --tap: 44px;
+  --bar: 64px;
+  --slide: 260ms cubic-bezier(0.2, 0.7, 0.1, 1);
+  --safe-top: env(safe-area-inset-top);
+  --safe-bottom: env(safe-area-inset-bottom);
+}
+@media (min-width: 800px) {
+  :root {
+    --gut: 40px;
+  }
+}

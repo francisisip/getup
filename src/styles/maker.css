@@ -1,0 +1,202 @@
+/* The outfit maker fills the screen. Phones: picture above, clothes below. Wider: side by side. */
+.sheet[data-size='full'] .sheet-in {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.sheet[data-size='full'] .sheet-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template: 'ask' auto 'stage' minmax(0, 1fr) 'tools' auto 'tray' auto 'actions' auto / minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.sheet[data-size='full'] .ask {
+  grid-area: ask;
+  position: static;
+  margin: 0;
+}
+.maker-stage {
+  grid-area: stage;
+  display: grid;
+  place-items: center;
+  background: var(--tile);
+  color: var(--on-tile-soft);
+  container-type: size;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.maker-stage .flat {
+  width: min(100cqw, 75cqh);
+  overflow: visible;
+}
+.grab {
+  cursor: grab;
+  touch-action: none;
+}
+.grab:active {
+  cursor: grabbing;
+}
+.grab:focus-visible {
+  outline: 0;
+}
+/* The chosen piece gets a dashed line, like a chalk mark on cloth. */
+.frame {
+  pointer-events: none;
+  outline: 1.5px dashed #2c50c9;
+  outline-offset: 5px;
+}
+[data-colorway='flannel'] .frame {
+  outline-color: var(--mark);
+}
+.frame img {
+  visibility: hidden;
+}
+.corner {
+  position: absolute;
+  right: -23px;
+  bottom: -23px;
+  width: var(--tap);
+  height: var(--tap);
+  pointer-events: auto;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.corner::after {
+  content: '';
+  position: absolute;
+  inset: 16px;
+  border: 1.5px solid #2c50c9;
+  background: #fff;
+}
+[data-colorway='flannel'] .corner::after {
+  border-color: var(--mark);
+}
+.lock-mark {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  color: var(--on-tile);
+}
+.lock-mark svg {
+  width: 18px;
+  height: 18px;
+}
+.stage-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20%;
+  text-align: center;
+}
+.maker-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s3);
+  min-height: 56px;
+  padding: var(--s1) var(--gut);
+}
+.tools {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  margin-inline: -10px;
+}
+.tools .icon[aria-pressed='true'] {
+  color: var(--mark);
+}
+.tray {
+  grid-area: tray;
+  border-top: 1px solid var(--line);
+}
+.tray .scroller:first-child {
+  gap: var(--s4);
+  padding-inline: var(--gut);
+}
+.thumbs {
+  gap: 3px;
+  padding: 0 var(--gut) var(--s3);
+}
+.thumb {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  width: 76px;
+  height: 95px;
+  padding: 9px;
+  background: var(--tile);
+}
+.thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.thumb[aria-pressed='true'] {
+  box-shadow: inset 0 -3px 0 var(--mark);
+}
+.thumb[data-away='true'] img {
+  opacity: 0.35;
+}
+.must-rail {
+  margin-inline: calc(-1 * var(--gut));
+}
+.maker-actions {
+  grid-area: actions;
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.maker-actions .button {
+  padding: 0 var(--s3);
+}
+.for {
+  flex: 0 1 108px;
+}
+@media (min-width: 800px) {
+  .sheet[data-size='full'] .sheet-body {
+    grid-template:
+      'ask ask' auto
+      'stage tray' minmax(0, 1fr)
+      'tools actions' auto / minmax(0, 1fr) 460px;
+  }
+  .maker-stage {
+    padding: var(--s4);
+  }
+  .maker-tools {
+    min-height: 74px;
+  }
+  .tools {
+    max-width: 420px;
+    margin: auto;
+  }
+  .tray {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    border-top: 0;
+  }
+  .tray .scroller:first-child {
+    flex-wrap: wrap;
+    padding-bottom: var(--s3);
+  }
+  .tray .thumbs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    align-content: start;
+    overflow-y: auto;
+  }
+  .tray .thumb {
+    width: auto;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    padding: 14px;
+  }
+}

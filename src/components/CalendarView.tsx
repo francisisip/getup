@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useAttempt } from '../hooks/useAttempt'
 import { dayOf, readDay, today } from '../lib/outfit'
 import type { Item, Outfit, Wear } from '../types'
 import { Back, Bin, Next } from './Icons'
@@ -24,29 +25,19 @@ function DaySheet({
   onClose: () => void
 }) {
   const store = useStore()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const attempt = async (fn: () => Promise<void>) => {
-    setBusy(true)
-    setError('')
-    try {
-      await fn()
-    } catch (e) {
-      setError(`That didn't work. ${e instanceof Error ? e.message : ''}`)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { busy, error, attempt } = useAttempt()
   const left = outfits.filter((o) => !wears.some((w) => w.outfit_id === o.id))
   return (
     <Sheet title={readDay(day)} onClose={onClose}>
       {wears.map((w) => (
         <div key={w.id} className="worn">
-          <OutfitPicture pieces={w.pieces} items={items} />
+          <span className="tile">
+            <OutfitPicture pieces={w.pieces} items={items} />
+          </span>
           <p>{w.name}</p>
           <button
             type="button"
-            className="round"
+            className="icon"
             disabled={busy}
             aria-label={`Remove ${w.name}`}
             onClick={() =>
@@ -72,7 +63,7 @@ function DaySheet({
             <button
               key={o.id}
               type="button"
-              className="look"
+              className="piece"
               disabled={busy}
               onClick={() =>
                 attempt(async () =>
@@ -80,8 +71,10 @@ function DaySheet({
                 )
               }
             >
-              <OutfitPicture pieces={o.pieces} items={items} />
-              <span className="look-name">{o.name}</span>
+              <span className="tile">
+                <OutfitPicture pieces={o.pieces} items={items} />
+              </span>
+              <span className="caption">{o.name}</span>
             </button>
           ))}
         </div>
@@ -100,18 +93,22 @@ export function CalendarView({
   wears,
   outfits,
   items,
+  open,
+  onOpen,
   onWorn,
   onUnworn,
 }: {
   wears: Wear[]
   outfits: Outfit[]
   items: Map<string, Item>
+  /** The day being looked at, or empty. */
+  open: string
+  onOpen: (day: string) => void
   onWorn: (w: Wear) => void
   onUnworn: (id: string) => void
 }) {
   const now = new Date()
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1))
-  const [open, setOpen] = useState('')
   const byDay = useMemo(() => {
     const m = new Map<string, Wear[]>()
     for (const w of wears) m.set(w.day, [...(m.get(w.day) ?? []), w])
@@ -128,11 +125,11 @@ export function CalendarView({
   return (
     <section className="calendar">
       <div className="month">
-        <button type="button" className="round" aria-label="Previous month" onClick={() => turn(-1)}>
+        <button type="button" className="icon" aria-label="Previous month" onClick={() => turn(-1)}>
           <Back />
         </button>
         <h2 aria-live="polite">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
-        <button type="button" className="round" aria-label="Next month" onClick={() => turn(1)}>
+        <button type="button" className="icon" aria-label="Next month" onClick={() => turn(1)}>
           <Next />
         </button>
       </div>
@@ -153,11 +150,11 @@ export function CalendarView({
               data-ahead={d > today()}
               style={i === 0 ? { gridColumnStart: month.getDay() + 1 } : undefined}
               aria-label={`${readDay(d)}${worn ? `, ${worn.map((w) => w.name).join(' and ')}` : ''}`}
-              onClick={() => setOpen(d)}
+              onClick={() => onOpen(d)}
             >
               <span className="date">{i + 1}</span>
               {worn && <OutfitPicture pieces={worn[0].pieces} items={items} />}
-              {worn && worn.length > 1 && <span className="more">+{worn.length - 1}</span>}
+              {worn && worn.length > 1 && <span className="more-worn">+{worn.length - 1}</span>}
             </button>
           )
         })}
@@ -176,7 +173,7 @@ export function CalendarView({
           items={items}
           onWorn={onWorn}
           onUnworn={onUnworn}
-          onClose={() => setOpen('')}
+          onClose={() => onOpen('')}
         />
       )}
     </section>

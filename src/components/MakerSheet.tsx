@@ -11,8 +11,10 @@ import {
   type Placed,
 } from '../lib/outfit'
 import type { Item, Outfit, Spot, Wear } from '../types'
+import { useAttempt } from '../hooks/useAttempt'
+import { Ask, Switch } from './Controls'
 import { Chips } from './DetailsForm'
-import { Back, Bin, Front, Lock, Minus, Next, Plus, Shuffle, Unlock } from './Icons'
+import { Back, Bin, Front, Lock, Minus, Next, Plus, Unlock } from './Icons'
 import { MakerStage, fit } from './MakerStage'
 import { OutfitPicture, useRatios } from './OutfitPicture'
 import { Pic, useStore } from './Pic'
@@ -27,6 +29,7 @@ export function MakerSheet({
   knownOccasions,
   onSaved,
   onWorn,
+  onDone,
   onClose,
 }: {
   items: Item[]
@@ -40,6 +43,8 @@ export function MakerSheet({
   knownOccasions: string[]
   onSaved: (o: Outfit) => void
   onWorn: (w: Wear) => void
+  /** Saved and finished, as opposed to closed without saving. */
+  onDone: () => void
   onClose: () => void
 }) {
   const store = useStore()
@@ -67,8 +72,9 @@ export function MakerSheet({
   const [wearing, setWearing] = useState(false)
   const [asking, setAsking] = useState(false)
   const [dirty, setDirty] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const { busy: saving, error, setError, attempt } = useAttempt('Not saved.')
+  /** Set once the outfit is saved, so trying again after a problem never saves it twice. */
+  const savedId = useRef(outfit?.id)
 
   const ratio = useRatios(placed.map((p) => p.item))
   const spots = arrange(placed, ratio)
@@ -130,45 +136,39 @@ export function MakerSheet({
     setSelected('')
     setStep('name')
   }
-  const save = async () => {
+  const save = () => {
     if (!name.trim()) {
       setError('Give it a name first.')
       return
     }
-    setSaving(true)
-    setError('')
-    try {
-      const saved = await store.saveOutfit({ name: name.trim(), occasions, pieces: spots }, outfit?.id)
+    void attempt(async () => {
+      const saved = await store.saveOutfit({ name: name.trim(), occasions, pieces: spots }, savedId.current)
+      savedId.current = saved.id
       onSaved(saved)
-      if (wearing)
+      if (wearing) {
         onWorn(
           await store.addWear({ day: today(), outfit_id: saved.id, name: saved.name, pieces: saved.pieces }),
         )
-      onClose()
-    } catch (e) {
-      setError(`Not saved. ${e instanceof Error ? e.message : ''}`)
-      setSaving(false)
-    }
+      }
+      onDone()
+    })
   }
 
   const tidy = placed.some((p) => p.moved)
   return (
     <Sheet
-      title={step === 'name' ? 'Save outfit' : outfit ? 'Change outfit' : 'Make an outfit'}
-      full={step === 'make'}
-      wide={step === 'name'}
+      title={step === 'name' ? 'Save outfit' : outfit ? 'Change outfit' : 'New outfit'}
+      size={step === 'make' ? 'full' : 'wide'}
       onClose={() => (dirty && placed.length ? setAsking(true) : onClose())}
     >
       {asking && (
-        <div className="ask" role="alert">
-          <p>Leave without saving this outfit?</p>
-          <button type="button" className="button dark" onClick={onClose}>
-            Leave
-          </button>
-          <button type="button" className="button light" onClick={() => setAsking(false)}>
-            Keep going
-          </button>
-        </div>
+        <Ask
+          question="Leave without saving this outfit?"
+          yes="Leave"
+          no="Keep going"
+          onYes={onClose}
+          onNo={() => setAsking(false)}
+        />
       )}
       {step === 'make' ? (
         <>
@@ -181,23 +181,28 @@ export function MakerSheet({
             onMove={moveTo}
           />
           <div className="maker-tools">
+            {chosen && note && (
+              <p className="hint" role="status">
+                {note}
+              </p>
+            )}
             {chosen ? (
               <div className="tools" role="group" aria-label={chosen.item.name}>
-                <button type="button" className="round" aria-label="Previous one" onClick={() => swap(-1)}>
+                <button type="button" className="icon" aria-label="Previous one" onClick={() => swap(-1)}>
                   <Back />
                 </button>
-                <button type="button" className="round" aria-label="Next one" onClick={() => swap(1)}>
+                <button type="button" className="icon" aria-label="Next one" onClick={() => swap(1)}>
                   <Next />
                 </button>
-                <button type="button" className="round" aria-label="Smaller" onClick={() => resize(1 / 1.1)}>
+                <button type="button" className="icon" aria-label="Smaller" onClick={() => resize(1 / 1.1)}>
                   <Minus />
                 </button>
-                <button type="button" className="round" aria-label="Bigger" onClick={() => resize(1.1)}>
+                <button type="button" className="icon" aria-label="Bigger" onClick={() => resize(1.1)}>
                   <Plus />
                 </button>
                 <button
                   type="button"
-                  className="round"
+                  className="icon"
                   aria-label="Bring to front"
                   onClick={() => moveTo({ ...spotOf(selected), z: Math.max(...spots.map((s) => s.z)) + 1 })}
                 >
@@ -205,7 +210,7 @@ export function MakerSheet({
                 </button>
                 <button
                   type="button"
-                  className="round"
+                  className="icon"
                   aria-pressed={!!chosen.locked}
                   aria-label="Keep when shuffling"
                   onClick={() =>
@@ -214,12 +219,7 @@ export function MakerSheet({
                 >
                   {chosen.locked ? <Lock /> : <Unlock />}
                 </button>
-                <button
-                  type="button"
-                  className="round"
-                  aria-label="Take off"
-                  onClick={() => tap(chosen.item)}
-                >
+                <button type="button" className="icon" aria-label="Take off" onClick={() => tap(chosen.item)}>
                   <Bin />
                 </button>
               </div>
@@ -234,7 +234,7 @@ export function MakerSheet({
             {!chosen && tidy && (
               <button
                 type="button"
-                className="quiet"
+                className="link"
                 onClick={() => change((all) => all.map(({ moved: _, ...p }) => p))}
               >
                 Tidy up
@@ -281,11 +281,10 @@ export function MakerSheet({
                 ))}
               </select>
             </label>
-            <button type="button" className="button dark with-icon" onClick={mix}>
-              <Shuffle />
+            <button type="button" className="button plain" onClick={mix}>
               Shuffle
             </button>
-            <button type="button" className="button hot" disabled={!placed.length} onClick={goName}>
+            <button type="button" className="button" disabled={!placed.length} onClick={goName}>
               {outfit ? 'Next' : 'Save'}
             </button>
           </footer>
@@ -293,8 +292,10 @@ export function MakerSheet({
       ) : (
         <>
           <div className="columns">
-            <div className="stage outfit-stage">
-              <OutfitPicture pieces={spots} items={byId} label={name || 'Your outfit'} />
+            <div className="picture">
+              <div className="stage outfit-stage">
+                <OutfitPicture pieces={spots} items={byId} label={name || 'Your outfit'} />
+              </div>
             </div>
             <div className="form">
               <div className="field">
@@ -313,10 +314,9 @@ export function MakerSheet({
                 placeholder="Add your own, like Church"
                 onChange={setOccasions}
               />
-              <label className="switch">
-                <input type="checkbox" checked={wearing} onChange={(e) => setWearing(e.target.checked)} />
+              <Switch checked={wearing} onChange={setWearing}>
                 I'm wearing it today
-              </label>
+              </Switch>
             </div>
           </div>
           <footer className="actions">
@@ -325,10 +325,10 @@ export function MakerSheet({
                 {error}
               </p>
             )}
-            <button type="button" className="button hot" disabled={saving} onClick={save}>
+            <button type="button" className="button" disabled={saving} onClick={save}>
               {saving ? 'Saving…' : 'Save outfit'}
             </button>
-            <button type="button" className="button light" disabled={saving} onClick={() => setStep('make')}>
+            <button type="button" className="button plain" disabled={saving} onClick={() => setStep('make')}>
               Back
             </button>
           </footer>

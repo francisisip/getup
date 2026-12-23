@@ -2,6 +2,7 @@ import type { Draft } from '../lib/drafts'
 import { smartCutout } from '../lib/cutout'
 import { AI_ON } from '../lib/ai'
 import type { Picture } from '../types'
+import { Segments } from './Controls'
 import { useBlobUrl } from './Pic'
 
 /** Compare the ironed, cut-out and original pictures, then keep one. */
@@ -53,20 +54,12 @@ export function PicturePicker({
           </p>
         )}
       </div>
-      <div className="segments" role="group" aria-label="Which picture to keep">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            aria-pressed={pick === o.id}
-            disabled={!o.ready}
-            data-busy={o.busy && !o.ready}
-            onClick={() => onChoose(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
+      <Segments
+        label="Which picture to keep"
+        value={pick}
+        options={options.map((o) => ({ ...o, disabled: !o.ready, busy: o.busy && !o.ready }))}
+        onChange={onChoose}
+      />
       {problem && <p className="hint warn">{problem}</p>}
       {pick === 'ironed' && steps.iron === 'done' && (
         <p className="hint">
@@ -80,7 +73,7 @@ export function PicturePicker({
         <p className="hint">Ironing and automatic naming start working once the app is connected.</p>
       )}
       {AI_ON && draft.original && steps.cutout !== 'busy' && (
-        <button type="button" className="quiet" disabled={steps.iron === 'busy'} onClick={onIronAgain}>
+        <button type="button" className="link" disabled={steps.iron === 'busy'} onClick={onIronAgain}>
           {draft.ironed ? 'Iron it again' : 'Iron it'}
         </button>
       )}

@@ -1,7 +1,13 @@
-import '@fontsource-variable/gabarito'
-import '@fontsource-variable/instrument-sans'
+import '@fontsource-variable/jost'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-import './style.css'
+import { Crash } from './components/Crash'
+import { savedColorway, wearColorway } from './lib/colorway'
+import './styles/index.css'
 
-createRoot(document.getElementById('root')!).render(<App />)
+wearColorway(savedColorway())
+createRoot(document.getElementById('root')!).render(
+  <Crash>
+    <App />
+  </Crash>,
+)

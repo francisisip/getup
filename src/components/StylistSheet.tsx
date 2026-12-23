@@ -24,6 +24,7 @@ export function StylistSheet({
   wears,
   passes,
   around,
+  opening = '',
   onSaved,
   onPassed,
   onChange,
@@ -34,6 +35,8 @@ export function StylistSheet({
   wears: Wear[]
   passes: Pass[]
   around?: Item
+  /** A request typed before opening. It is asked right away. */
+  opening?: string
   onSaved: (o: Outfit) => void
   onPassed: (p: Pass) => void
   /** Opens a suggestion in the outfit maker. */
@@ -42,7 +45,7 @@ export function StylistSheet({
 }) {
   const store = useStore()
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
-  const [wish, setWish] = useState('')
+  const [wish, setWish] = useState(opening)
   const [must, setMust] = useState<Item[]>(around ? [around] : [])
   const [choosing, setChoosing] = useState(false)
   const [ideas, setIdeas] = useState<Idea[]>([])
@@ -93,6 +96,12 @@ export function StylistSheet({
       if (live.current) setBusy(false)
     }
   }
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current || !opening || !AI_ON || items.length < 2) return
+    asked.current = true
+    void ask(opening)
+  })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     void ask(wish)
@@ -125,7 +134,7 @@ export function StylistSheet({
     setMust((all) => (all.includes(i) ? all.filter((x) => x !== i) : [...all, i].slice(-3)))
 
   return (
-    <Sheet title="Ask the stylist" wide onClose={onClose}>
+    <Sheet title="Ask the stylist" size="wide" onClose={onClose}>
       <form className="wish" onSubmit={submit}>
         <label htmlFor="wish">What are you dressing for?</label>
         <textarea
@@ -174,7 +183,7 @@ export function StylistSheet({
           ))}
           <button
             type="button"
-            className="quiet"
+            className="link"
             aria-expanded={choosing}
             onClick={() => setChoosing(!choosing)}
           >
@@ -197,7 +206,7 @@ export function StylistSheet({
             ))}
           </div>
         )}
-        <button className="button hot" disabled={busy || !AI_ON}>
+        <button className="button" disabled={busy || !AI_ON}>
           {busy && !ideas.length ? 'Looking through your closet…' : 'Suggest outfits'}
         </button>
         {!AI_ON && (
@@ -238,7 +247,7 @@ export function StylistSheet({
                         </button>
                       ))}
                     </div>
-                    <button type="button" className="quiet" onClick={() => mark(idea.id)}>
+                    <button type="button" className="link" onClick={() => mark(idea.id)}>
                       Never mind
                     </button>
                   </div>
@@ -246,7 +255,7 @@ export function StylistSheet({
                   <div className="idea-actions">
                     <button
                       type="button"
-                      className="button dark"
+                      className="button"
                       disabled={!!state[idea.id]}
                       onClick={() => void save(idea)}
                     >
@@ -260,12 +269,12 @@ export function StylistSheet({
                       <>
                         <button
                           type="button"
-                          className="button light"
+                          className="button plain"
                           onClick={() => onChange(idea.items, idea.name)}
                         >
                           Change
                         </button>
-                        <button type="button" className="quiet" onClick={() => mark(idea.id, 'asking')}>
+                        <button type="button" className="link" onClick={() => mark(idea.id, 'asking')}>
                           Not for me
                         </button>
                       </>
@@ -280,7 +289,7 @@ export function StylistSheet({
               {error}
             </p>
           )}
-          <button type="button" className="button light" disabled={busy} onClick={() => void ask(wish, true)}>
+          <button type="button" className="button plain" disabled={busy} onClick={() => void ask(wish, true)}>
             {busy ? 'Looking through your closet…' : 'Show me more'}
           </button>
         </section>

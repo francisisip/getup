@@ -1,147 +1,139 @@
 import { useMemo, useState } from 'react'
-import { CATEGORIES, type CategoryId } from '../config'
+import { CATEGORIES } from '../config'
+import { NO_FILTER, SORTS, browse, type Filter, type Sort } from '../lib/closet'
 import { ranked } from '../lib/ranked'
 import type { Item } from '../types'
-import { Hook } from './Icons'
+import { Switch } from './Controls'
+import { Search } from './Icons'
 import { Pic } from './Pic'
 
-const words = (i: Item) =>
-  [i.name, i.brand, i.pattern, i.material, i.notes, i.category, ...i.colors, ...i.tags, ...i.occasions]
-    .join(' ')
-    .toLowerCase()
+const count = (n: number) =>
+  n ? `Worn ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : 'Not worn yet'
 
-function Piece({ item, hung, onOpen }: { item: Item; hung: boolean; onOpen: () => void }) {
+function Piece({ item, note, onOpen }: { item: Item; note: string; onOpen: () => void }) {
   return (
-    <button
-      type="button"
-      className="piece"
-      data-cat={item.category}
-      data-away={item.in_laundry}
-      onClick={onOpen}
-    >
-      {hung && <Hook />}
-      <span className="pic">
+    <button type="button" className="piece" data-away={item.in_laundry} onClick={onOpen}>
+      <span className="tile" data-cat={item.category}>
         <Pic item={item} />
+        {item.in_laundry && <span className="flag">In the laundry</span>}
       </span>
-      <span className="piece-name">{item.name}</span>
-      {item.in_laundry && <span className="away">In the laundry</span>}
+      <span className="caption">{item.name}</span>
+      {note && <span className="caption soft">{note}</span>}
     </button>
   )
 }
 
 export function ClosetView({
   items,
-  query,
-  onClear,
+  worn,
   onOpen,
 }: {
   items: Item[]
-  query: string
-  onClear: () => void
+  worn: Map<string, number>
   onOpen: (id: string) => void
 }) {
-  const [type, setType] = useState<CategoryId | ''>('')
-  const [occasion, setOccasion] = useState('')
+  const [filter, setFilter] = useState(NO_FILTER)
+  const [more, setMore] = useState(false)
+  const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }))
   const occasions = useMemo(() => ranked(items.flatMap((i) => i.occasions)), [items])
-  const found = useMemo(() => {
-    const q = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return items.filter((i) => {
-      if (type && i.category !== type) return false
-      if (occasion && !i.occasions.includes(occasion)) return false
-      const w = words(i)
-      return q.every((x) => w.includes(x))
-    })
-  }, [items, query, type, occasion])
-  const used = CATEGORIES.filter((c) => items.some((i) => i.category === c.id))
+  const found = useMemo(() => browse(items, filter, worn), [items, filter, worn])
+  const used = CATEGORIES.map((c) => ({ ...c, n: items.filter((i) => i.category === c.id).length })).filter(
+    (c) => c.n > 0,
+  )
+  const extra = Number(!!filter.occasion) + Number(filter.clean) + Number(filter.sort !== NO_FILTER.sort)
 
-  if (!items.length)
+  if (!items.length) {
     return (
-      <section className="empty">
-        <div className="empty-rail">
-          <Hook />
-          <Hook />
-          <Hook />
-        </div>
+      <section className="blank">
         <h2>Your closet is empty</h2>
-        <p>Start with the five things you wear most.</p>
+        <p>Start with the five things you wear most. Lay each one flat near a window and take a photo.</p>
       </section>
     )
+  }
   return (
-    <>
-      <nav className="filters" aria-label="Filter">
-        <div className="scroller">
-          <button type="button" className="tab" aria-pressed={!type} onClick={() => setType('')}>
-            All
+    <div className="browse">
+      <aside className="filters" aria-label="Filter">
+        <label className="search">
+          <Search />
+          <input
+            type="search"
+            value={filter.query}
+            placeholder="Search"
+            aria-label="Search your closet"
+            onChange={(e) => set({ query: e.target.value })}
+          />
+        </label>
+        <button
+          type="button"
+          className="link more-toggle"
+          aria-expanded={more}
+          onClick={() => setMore(!more)}
+        >
+          {extra ? `Filter (${extra})` : 'Filter'}
+        </button>
+        <div className="types scroller">
+          <button type="button" className="tab" aria-pressed={!filter.type} onClick={() => set({ type: '' })}>
+            All<small>{items.length}</small>
           </button>
           {used.map((c) => (
             <button
               key={c.id}
               type="button"
               className="tab"
-              aria-pressed={type === c.id}
-              onClick={() => setType(type === c.id ? '' : c.id)}
+              aria-pressed={filter.type === c.id}
+              onClick={() => set({ type: filter.type === c.id ? '' : c.id })}
             >
               {c.label}
+              <small>{c.n}</small>
             </button>
           ))}
         </div>
-        {occasions.length > 0 && (
-          <div className="scroller small">
-            {occasions.map((o) => (
-              <button
-                key={o}
-                type="button"
-                className="chip"
-                aria-pressed={occasion === o}
-                onClick={() => setOccasion(occasion === o ? '' : o)}
-              >
-                {o}
-              </button>
-            ))}
-          </div>
-        )}
-      </nav>
-      {found.length === 0 && (
-        <section className="empty">
+        <div className="more" data-open={more}>
+          {occasions.length > 0 && (
+            <label className="pick">
+              <span>Wear it for</span>
+              <select value={filter.occasion} onChange={(e) => set({ occasion: e.target.value })}>
+                <option value="">Anything</option>
+                {occasions.map((o) => (
+                  <option key={o}>{o}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label className="pick">
+            <span>Sort</span>
+            <select value={filter.sort} onChange={(e) => set({ sort: e.target.value as Sort })}>
+              {SORTS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Switch checked={filter.clean} onChange={(clean) => set({ clean })}>
+            Hide laundry
+          </Switch>
+        </div>
+      </aside>
+      {found.length ? (
+        <div className="grid">
+          {found.map((i) => (
+            <Piece
+              key={i.id}
+              item={i}
+              note={filter.sort === 'most' || filter.sort === 'least' ? count(worn.get(i.id) ?? 0) : i.brand}
+              onOpen={() => onOpen(i.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <section className="blank">
           <h2>Nothing matches</h2>
-          <button
-            type="button"
-            className="button light"
-            onClick={() => {
-              onClear()
-              setType('')
-              setOccasion('')
-            }}
-          >
+          <button type="button" className="button plain" onClick={() => setFilter(NO_FILTER)}>
             Show everything
           </button>
         </section>
       )}
-      {query.trim() || type
-        ? found.length > 0 && (
-            <div className="grid">
-              {found.map((i) => (
-                <Piece key={i.id} item={i} hung={false} onOpen={() => onOpen(i.id)} />
-              ))}
-            </div>
-          )
-        : CATEGORIES.map((c) => {
-            const here = found.filter((i) => i.category === c.id)
-            return (
-              here.length > 0 && (
-                <section key={c.id} className={c.on}>
-                  <h2>
-                    {c.label} <span>{here.length}</span>
-                  </h2>
-                  <div className="scroller row">
-                    {here.map((i) => (
-                      <Piece key={i.id} item={i} hung={c.on === 'rail'} onOpen={() => onOpen(i.id)} />
-                    ))}
-                  </div>
-                </section>
-              )
-            )
-          })}
-    </>
+    </div>
   )
 }

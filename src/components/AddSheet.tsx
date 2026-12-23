@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { imagesOf, useDrafts } from '../lib/drafts'
 import { compact } from '../lib/image'
 import type { Details, Item } from '../types'
+import { Ask } from './Controls'
 import { DetailsForm } from './DetailsForm'
 import { Camera, Photos } from './Icons'
 import { useStore } from './Pic'
@@ -61,7 +62,7 @@ export function AddSheet({
   const now = drafts[0]
 
   useEffect(() => {
-    top.current?.closest('dialog')?.scrollTo(0, 0)
+    top.current?.closest('.sheet-in')?.scrollTo(0, 0)
     setError('')
     setAsking(false)
   }, [now?.id])
@@ -102,26 +103,24 @@ export function AddSheet({
 
   const title = now && total > 1 ? `Piece ${total - drafts.length + 1} of ${total}` : 'Add clothes'
   return (
-    <Sheet title={title} wide={!!now} onClose={() => (now ? setAsking(true) : onClose())}>
-      <div ref={top} />
+    <Sheet title={title} size={now ? 'wide' : 'small'} onClose={() => (now ? setAsking(true) : onClose())}>
+      <div ref={top} hidden />
       {asking && now && (
-        <div className="ask" role="alert">
-          <p>
-            {drafts.length > 1
+        <Ask
+          question={
+            drafts.length > 1
               ? `Leave without saving these ${drafts.length} pieces?`
-              : 'Leave without saving this piece?'}
-          </p>
-          <button type="button" className="button dark" onClick={onClose}>
-            Leave
-          </button>
-          <button type="button" className="button light" onClick={() => setAsking(false)}>
-            Keep going
-          </button>
-        </div>
+              : 'Leave without saving this piece?'
+          }
+          yes="Leave"
+          no="Keep going"
+          onYes={onClose}
+          onNo={() => setAsking(false)}
+        />
       )}
       {!now && (
         <div className="start">
-          <PhotoButton camera className="big hot" onFiles={add}>
+          <PhotoButton camera className="big first" onFiles={add}>
             <Camera />
             Take a photo
           </PhotoButton>
@@ -163,11 +162,11 @@ export function AddSheet({
                 {error}
               </p>
             )}
-            <button type="button" className="button hot" disabled={saving || !now.original} onClick={save}>
+            <button type="button" className="button" disabled={saving || !now.original} onClick={save}>
               {saving ? 'Saving…' : 'Save piece'}
             </button>
             {drafts.length > 1 && (
-              <button type="button" className="button light" disabled={saving} onClick={next}>
+              <button type="button" className="button plain" disabled={saving} onClick={next}>
                 Skip
               </button>
             )}
