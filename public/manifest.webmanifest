@@ -1,0 +1,12 @@
+{
+  "name": "Getup",
+  "short_name": "Getup",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ddd3ee",
+  "theme_color": "#3b1144",
+  "icons": [
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

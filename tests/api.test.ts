@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { POST as iron } from '../api/iron'
+import { GET as keepalive } from '../api/keepalive'
+import { POST as tag } from '../api/tag'
+
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3])
+const calls: { url: string; init: RequestInit }[] = []
+let allowed: unknown = true
+let provider: () => Response = () => new Response('{}')
+
+beforeEach(() => {
+  calls.length = 0
+  allowed = true
+  Object.assign(process.env, {
+    VITE_SUPABASE_URL: 'https://db.test', VITE_SUPABASE_KEY: 'public', CLOUDFLARE_ACCOUNT_ID: 'acc',
+    CLOUDFLARE_API_TOKEN: 'secret-cf', GEMINI_API_KEY: 'secret-g', CRON_SECRET: 'cron',
+  })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    calls.push({ url: String(url), init })
+    if (String(url).startsWith('https://db.test')) return Response.json(allowed)
+    return provider()
+  })
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+const ask = (headers: Record<string, string> = {}, body: BodyInit = JPEG) =>
+  new Request('https://app.test/api', { method: 'POST', body, headers: { authorization: 'Bearer me', 'content-type': 'image/jpeg', ...headers } })
+
+test('ironing sends the photo and returns the picture', async () => {
+  provider = () => Response.json({ success: true, result: { image: Buffer.from([0x89, 0x50, 9]).toString('base64') } })
+  const res = await iron(ask({ 'x-backdrop': 'gray' }))
+  expect(res.status).toBe(200)
+  expect(res.headers.get('content-type')).toBe('image/png')
+  expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0x89, 0x50, 9])
+  const form = calls[1].init.body as FormData
+  expect(calls[1].url).toBe('https://api.cloudflare.com/client/v4/accounts/acc/ai/run/@cf/black-forest-labs/flux-2-klein-4b')
+  expect((form.get('input_image_0') as File).size).toBe(6)
+  expect(form.get('prompt')).toContain('medium gray')
+})
+test('no sign-in means no AI call', async () => {
+  const res = await iron(new Request('https://app.test', { method: 'POST', body: JPEG, headers: { 'content-type': 'image/jpeg' } }))
+  expect(res.status).toBe(401)
+  expect(calls).toHaveLength(0)
+})
+test('over the personal limit, Cloudflare is not called', async () => {
+  allowed = false
+  const res = await iron(ask())
+  expect(res.status).toBe(429)
+  expect(calls).toHaveLength(1)
+})
+test('a used-up free allowance gets a clear message', async () => {
+  provider = () => Response.json({ success: false, errors: [{ code: 4006, message: 'you have used up your daily free allocation of 10,000 neurons' }] }, { status: 429 })
+  const res = await iron(ask())
+  expect((await res.json()).message).toMatch(/used up for today/)
+})
+test('wrong files are refused', async () => {
+  expect((await iron(ask({ 'content-type': 'text/html' }))).status).toBe(415)
+  expect((await iron(ask({}, new Uint8Array(3_000_001)))).status).toBe(413)
+})
+test('naming cleans up what the model says', async () => {
+  const say = { name: ' Blue shirt ', category: 'spaceship', brand: 7, colors: ['Blue', 'Blue', ''], tags: ['Boxy'], occasions: ['Office', 'Moon'] }
+  provider = () => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(say) }] } }] })
+  expect(await (await tag(ask())).json()).toEqual({
+    name: 'Blue shirt', category: 'top', brand: '', colors: ['Blue'], pattern: '', material: '', tags: ['boxy'], occasions: ['Office'],
+  })
+})
+test('naming survives an empty answer', async () => {
+  provider = () => Response.json({ candidates: [] })
+  expect((await tag(ask())).status).toBe(502)
+})
+test('only Vercel can call the daily check-in', async () => {
+  expect((await keepalive(new Request('https://app.test'))).status).toBe(401)
+  expect((await keepalive(new Request('https://app.test', { headers: { authorization: 'Bearer cron' } }))).status).toBe(200)
+})

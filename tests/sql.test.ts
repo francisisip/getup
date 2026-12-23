@@ -1,0 +1,67 @@
+import { PGlite } from '@electric-sql/pglite'
+import { readFileSync } from 'node:fs'
+import { beforeAll, expect, test } from 'vitest'
+
+const A = '00000000-0000-0000-0000-00000000000a'
+const B = '00000000-0000-0000-0000-00000000000b'
+let db: PGlite
+const as = (role: string, id: string | null, sql: string) =>
+  db.transaction(async (tx) => {
+    await tx.exec(`set local role ${role}; select set_config('test.uid', '${id ?? ''}', true);`)
+    return (await tx.query<Record<string, unknown>>(sql)).rows
+  })
+
+beforeAll(async () => {
+  db = new PGlite()
+  // The parts of Supabase the schema relies on.
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth; create schema storage;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
+    alter table storage.objects enable row level security;
+    create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+    grant usage on schema auth, storage, public to anon, authenticated;
+    grant all on storage.objects to anon, authenticated;
+    insert into auth.users values ('${A}'), ('${B}');`)
+  const schema = readFileSync('supabase/schema.sql', 'utf8')
+  await db.exec(schema)
+  await db.exec(schema) // Running it twice must be harmless.
+})
+
+const add = `insert into public.items (name, category, original_path) values ('Tee', 'top', 'x') returning user_id`
+
+test('a new piece belongs to the person who added it', async () => {
+  expect(await as('authenticated', A, add)).toEqual([{ user_id: A }])
+})
+test('nobody else can see, change or delete it', async () => {
+  expect(await as('authenticated', B, 'select * from public.items')).toHaveLength(0)
+  expect(await as('authenticated', B, `update public.items set name = 'Mine' returning id`)).toHaveLength(0)
+  expect(await as('authenticated', B, 'delete from public.items returning id')).toHaveLength(0)
+  expect(await as('authenticated', A, 'select * from public.items')).toHaveLength(1)
+})
+test('nobody can add a piece in another name', async () => {
+  await expect(as('authenticated', B, `insert into public.items (user_id, name, category, original_path) values ('${A}', 'Tee', 'top', 'x')`)).rejects.toThrow(/row-level security/)
+})
+test('signed-out visitors get nothing', async () => {
+  await expect(as('anon', null, 'select * from public.items')).rejects.toThrow(/permission denied/)
+  await expect(as('anon', null, `select public.use_ai('iron', 5)`)).rejects.toThrow(/permission denied/)
+})
+test('photos stay in their owner’s folder', async () => {
+  await as('authenticated', A, `insert into storage.objects (bucket_id, name) values ('closet', '${A}/1.jpg')`)
+  await expect(as('authenticated', B, `insert into storage.objects (bucket_id, name) values ('closet', '${A}/2.jpg')`)).rejects.toThrow(/row-level security/)
+  expect(await as('authenticated', B, 'select * from storage.objects')).toHaveLength(0)
+  expect(await as('anon', null, 'select * from storage.objects')).toHaveLength(0)
+})
+test('the AI counter stops at the limit, per person', async () => {
+  const use = async (id: string) => (await as('authenticated', id, `select public.use_ai('iron', 2) as ok`))[0].ok
+  expect([await use(A), await use(A), await use(A), await use(B)]).toEqual([true, true, false, true])
+  await expect(as('authenticated', A, 'update public.ai_use set used = 0')).rejects.toThrow(/permission denied/)
+})
+test('the daily heartbeat works without signing in', async () => {
+  await as('anon', null, 'select public.heartbeat()')
+  await as('anon', null, 'select public.heartbeat()')
+  expect((await db.query('select * from public.heartbeat')).rows).toHaveLength(1)
+})
