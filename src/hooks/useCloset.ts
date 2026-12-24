@@ -18,6 +18,8 @@ export function useCloset(store: Store | null) {
   const [passes, setPasses] = useState<Pass[]>([])
   /** Set when outfits could not be loaded, with what to do about it. */
   const [outfitsNote, setOutfitsNote] = useState('')
+  /** False while the clothes are in but outfits, the calendar and the stylist's memory are still coming. */
+  const [settled, setSettled] = useState(false)
   const [error, setError] = useState('')
   const loadedAt = useRef(0)
 
@@ -26,29 +28,28 @@ export function useCloset(store: Store | null) {
       if (!store) return
       if (!quiet) setError('')
       try {
-        let all = await store.list()
-        if (IS_PREVIEW && !all.length) {
+        if (IS_PREVIEW && !(await store.list()).length) {
           await (await import('../preview/samples')).addSamples(store)
-          all = await store.list()
         }
-        // Outfits load separately, so a problem there never hides your clothes.
-        try {
-          const [o, w] = await Promise.all([store.outfits(), store.wears()])
-          setOutfits(o)
-          setWears(w)
+        // Everything is asked for at once, and the clothes are shown without waiting for the rest.
+        const rest = Promise.allSettled([Promise.all([store.outfits(), store.wears()]), store.passes()])
+        setItems(await store.list())
+        // Outfits arrive separately, so a problem there never hides your clothes.
+        const [looks, passed] = await rest
+        if (looks.status === 'fulfilled') {
+          setOutfits(looks.value[0])
+          setWears(looks.value[1])
           setOutfitsNote('')
-        } catch (e) {
-          if (!quiet) {
-            setOutfitsNote(
-              e instanceof NeedsUpdate
-                ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
-                : 'They could not be loaded. Check your internet and reload this page.',
-            )
-          }
+        } else if (!quiet) {
+          setOutfitsNote(
+            looks.reason instanceof NeedsUpdate
+              ? 'The database needs one more table. In Supabase, open SQL Editor, paste in supabase/outfits.sql and press Run. Then reload this page.'
+              : 'They could not be loaded. Check your internet and reload this page.',
+          )
         }
         // Only a memory aid for the stylist, so the app is fine without it.
-        setPasses(await store.passes().catch(() => []))
-        setItems(all)
+        setPasses(passed.status === 'fulfilled' ? passed.value : [])
+        setSettled(true)
         loadedAt.current = Date.now()
       } catch (e) {
         // A failed background refresh keeps showing what is already here.
@@ -60,6 +61,7 @@ export function useCloset(store: Store | null) {
 
   useEffect(() => {
     setItems(undefined)
+    setSettled(false)
     void load()
   }, [load])
 
@@ -90,6 +92,6 @@ export function useCloset(store: Store | null) {
     }),
     [],
   )
-  return { items, outfits, wears, passes, outfitsNote, error, reload: load, change }
+  return { items, outfits, wears, passes, outfitsNote, settled, error, reload: load, change }
 }
 export type Closet = ReturnType<typeof useCloset> & { items: Item[] }

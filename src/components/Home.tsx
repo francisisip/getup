@@ -31,7 +31,7 @@ type Making = { outfit?: Outfit; around?: Item; idea?: { items: Item[]; name: st
 const PRIMARY = { closet: 'Add clothes', outfits: 'New outfit', calendar: 'Log today' } as const
 
 export function Home({ closet, email }: { closet: Closet; email?: string }) {
-  const { items, outfits, wears, passes, outfitsNote, change } = closet
+  const { items, outfits, wears, passes, outfitsNote, settled, change } = closet
   const [page, go] = usePage()
   /** Goes up each time the name is clicked, which starts the closet over without filters. */
   const [visit, setVisit] = useState(0)
@@ -63,7 +63,8 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
     setVisit((n) => n + 1)
     go('closet')
   }
-  const canStart = page === 'closet' || (!outfitsNote && (page === 'calendar' || items.length > 0))
+  const outfitsReady = settled && !outfitsNote
+  const canStart = page === 'closet' || (outfitsReady && (page === 'calendar' || items.length > 0))
   const start = () => {
     if (page === 'closet') setPanel({ kind: 'add' })
     else if (page === 'outfits') setMaking({})
@@ -117,13 +118,18 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
         {page === 'closet' && (
           <ClosetView key={visit} items={items} worn={worn} onOpen={(id) => setPanel({ kind: 'item', id })} />
         )}
+        {page !== 'closet' && !settled && (
+          <p className="hint" role="status">
+            Getting your outfits…
+          </p>
+        )}
         {page !== 'closet' && outfitsNote && (
           <section className="blank">
             <h2>Outfits aren't ready yet</h2>
             <p>{outfitsNote}</p>
           </section>
         )}
-        {page === 'outfits' && !outfitsNote && (
+        {page === 'outfits' && outfitsReady && (
           <OutfitsView
             outfits={outfits}
             wears={wears}
@@ -132,7 +138,7 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
             onAsk={(wish) => setPanel({ kind: 'stylist', wish })}
           />
         )}
-        {page === 'calendar' && !outfitsNote && (
+        {page === 'calendar' && outfitsReady && (
           <CalendarView
             wears={wears}
             outfits={outfits}
@@ -165,22 +171,28 @@ export function Home({ closet, email }: { closet: Closet; email?: string }) {
           key={item.id}
           item={item}
           known={known}
-          worn={wornLine([
-            ...new Set(wears.filter((w) => w.pieces.some((p) => p.item_id === item.id)).map((w) => w.day)),
-          ])}
+          worn={
+            settled
+              ? wornLine([
+                  ...new Set(
+                    wears.filter((w) => w.pieces.some((p) => p.item_id === item.id)).map((w) => w.day),
+                  ),
+                ])
+              : ''
+          }
           outfits={withItem}
           items={byId}
           onClose={close}
           onOutfit={(o) => setPanel({ kind: 'outfit', id: o.id })}
           onMix={
-            outfitsNote
-              ? undefined
-              : () => {
+            outfitsReady
+              ? () => {
                   close()
                   setMaking({ around: item })
                 }
+              : undefined
           }
-          onStyle={outfitsNote ? undefined : () => setPanel({ kind: 'stylist', around: item })}
+          onStyle={outfitsReady ? () => setPanel({ kind: 'stylist', around: item }) : undefined}
           onChanged={change.item}
           onRemoved={(i) => {
             change.dropItem(i.id)
