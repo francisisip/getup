@@ -43,4 +43,7 @@ the switches. In the outfit maker, the chosen piece gets a dashed line, like a c
 - Every color, size and duration comes from `src/styles/tokens.css`. A new colorway is one block there and
   one line in `src/lib/colorway.ts`.
 - Text meets 4.5:1 contrast. Anything you tap is at least 44px on phones.
-- Motion only explains where a panel came from, and turns off with the system's reduced motion setting.
+- Motion only explains where a panel came from. The one exception is the opening screen, where four small
+  scenes with clothes take turns. Each stays for 2.6 seconds so it can finish, and a tap skips it. All motion
+  turns off with the system's reduced motion setting, and so does that wait.
+  The clothes in those scenes keep their own colors. The furniture around them follows the colorway.

@@ -39,7 +39,7 @@ export function ItemSheet({
 }: {
   item: Item
   known: Known
-  /** For example "Worn twice, last on Monday". */
+  /** For example "Worn twice, last on Monday". Empty until it is known. */
   worn: string
   /** The outfits it is part of. */
   outfits: Outfit[]
@@ -169,7 +169,7 @@ export function ItemSheet({
           <DetailsForm value={form} known={known} onChange={(c) => setForm((f) => ({ ...f, ...c }))} />
         ) : (
           <div className="stack">
-            <p>{worn}.</p>
+            {worn && <p>{worn}.</p>}
             {(onMix || onStyle) && (
               <div className="buttons">
                 {onMix && (

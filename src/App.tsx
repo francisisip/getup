@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Home } from './components/Home'
+import { Opening } from './components/Opening'
 import { StoreContext } from './components/Pic'
 import { SignIn } from './components/SignIn'
 import { HAS_CLOUD } from './config'
@@ -12,6 +13,8 @@ import type { Store } from './types'
 export function App() {
   const [session, setSession] = useState<Session | null | undefined>(HAS_CLOUD ? undefined : null)
   const [device, setDevice] = useState<Store | null>(null)
+  const [seen, setSeen] = useState(false)
+  const onSeen = useCallback(() => setSeen(true), [])
   const userId = session?.user.id
 
   useEffect(() => {
@@ -45,13 +48,8 @@ export function App() {
       </main>
     )
   }
-  if (!store || !closet.items) {
-    return (
-      <main className="notice" role="status">
-        Opening your closet…
-      </main>
-    )
-  }
+  // A closet that opens at once still lets the opening animation finish.
+  if (!store || !closet.items || !seen) return <Opening onSeen={onSeen} />
   return (
     <StoreContext.Provider value={store}>
       <Home closet={{ ...closet, items: closet.items }} email={session?.user.email} />

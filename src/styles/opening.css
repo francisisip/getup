@@ -1,0 +1,15 @@
+/* The screen shown while the closet loads. The clothes are drawn in src/opening. */
+.opening {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s4);
+  min-height: 100dvh;
+}
+.opening canvas {
+  width: min(92vw, 56vh, 440px);
+  aspect-ratio: 360 / 380;
+}
+.opening p {
+  color: var(--soft);
+}
