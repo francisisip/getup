@@ -1,6 +1,6 @@
 import { askGemini } from '../server/gemini.js'
 import { admit, env, fail, number, pictureType } from '../server/lib.js'
-import { CATEGORY_IDS, OCCASIONS } from '../shared/catalog.js'
+import { CATEGORY_IDS, DESIGN_DETAILS, OCCASIONS } from '../shared/catalog.js'
 
 export const maxDuration = 30
 
@@ -11,7 +11,7 @@ const PROMPT = `Describe the main clothing item in this photo for a personal clo
 - colors: 1 to 3 plain color names, main color first.
 - pattern: such as Plain, Striped, Checked, Floral, Graphic.
 - material: your best guess from the look, such as Cotton, Denim, Knit, Leather. Empty if unclear.
-- tags: 2 to 4 short lowercase words on cut or style, such as "oversized", "cropped", "long sleeve".
+- tags: 2 to 5 short lowercase words. First every one of these design details that is clearly visible: ${DESIGN_DETAILS.join(', ')}. Then cut or style, such as "oversized", "long sleeve".
 - occasions: 1 to 3 from the list that suit it.`
 
 const text = { type: 'STRING' }

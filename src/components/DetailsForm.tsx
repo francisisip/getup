@@ -1,6 +1,9 @@
 import { useId, useState } from 'react'
+import { DESIGN_DETAILS } from '../../shared/catalog'
 import { CATEGORIES, OCCASIONS } from '../config'
 import type { Details } from '../types'
+
+const CLOTHES: Details['category'][] = ['top', 'layer', 'dress', 'bottom']
 
 const split = (s: string) => [
   ...new Set(
@@ -151,12 +154,12 @@ export function DetailsForm({
         {line('brand', 'Brand', 'Uniqlo', known.brands)}
         <ColorField value={value.colors} onChange={(colors) => onChange({ colors })} />
         {line('pattern', 'Pattern', 'Striped')}
-        {line('material', 'Material', 'Cotton')}
+        {line('material', 'Fabric or material', 'Cotton')}
       </div>
       <Chips
-        label="Tags"
+        label="Design details and tags"
         value={value.tags}
-        suggest={known.tags.slice(0, 12)}
+        suggest={[...(CLOTHES.includes(value.category) ? DESIGN_DETAILS : []), ...known.tags.slice(0, 12)]}
         placeholder="Add a tag, like oversized"
         onChange={(tags) => onChange({ tags })}
       />
