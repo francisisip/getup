@@ -46,3 +46,4 @@ the switches. In the outfit maker, the chosen piece gets a dashed line, like a c
 - Motion only explains where a panel came from. The one exception is the opening screen, where four small
   scenes with clothes take turns. Each stays for 2.6 seconds so it can finish, and a tap skips it. All motion
   turns off with the system's reduced motion setting, and so does that wait.
+  The clothes in those scenes keep their own colors. The furniture around them follows the colorway.

@@ -1,18 +1,16 @@
-import { useEffect, useState } from 'react'
-import { SCENES } from './OpeningScenes'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { drawScene, putAway, RESTING, SCENE_COUNT } from '../opening/scenes'
 
-/** Long enough for each animation to finish. */
-const SHOWN_FOR = 2600
 const KEY = 'closet:opening'
 
 /** The animation whose turn it is. The next opening gets the one after it. */
 function takeTurn() {
   try {
-    const turn = Number(localStorage.getItem(KEY)) % SCENES.length || 0
-    localStorage.setItem(KEY, String((turn + 1) % SCENES.length))
+    const turn = Number(localStorage.getItem(KEY)) % SCENE_COUNT || 0
+    localStorage.setItem(KEY, String((turn + 1) % SCENE_COUNT))
     return turn
   } catch {
-    return Math.floor(Math.random() * SCENES.length)
+    return Math.floor(Math.random() * SCENE_COUNT)
   }
 }
 
@@ -22,9 +20,41 @@ function takeTurn() {
  */
 export function Opening({ onSeen }: { onSeen: () => void }) {
   const [turn] = useState(takeTurn)
+  const canvas = useRef<HTMLCanvasElement>(null)
+
+  // A layout effect, so that drawing stops in the same moment the canvas goes away.
+  useLayoutEffect(() => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    /** A drawing that fails only leaves the words, and never stops the closet from opening. */
+    const draw = (seconds: number) => {
+      try {
+        drawScene(canvas.current!, turn, seconds)
+        return true
+      } catch (error) {
+        console.error(error)
+        return false
+      }
+    }
+    let began = 0
+    let frame = 0
+    const next = (now: number) => {
+      began ||= now
+      if (draw((now - began) / 1000)) frame = requestAnimationFrame(next)
+    }
+    // Drawing the end first gets every garment shaded before anything moves.
+    if (draw(RESTING) && !still) {
+      draw(0)
+      frame = requestAnimationFrame(next)
+    }
+    return () => {
+      cancelAnimationFrame(frame)
+      putAway()
+    }
+  }, [turn])
+
   useEffect(() => {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(onSeen, still ? 0 : SHOWN_FOR)
+    const timer = setTimeout(onSeen, still ? 0 : RESTING * 1000)
     addEventListener('click', onSeen)
     addEventListener('keydown', onSeen)
     return () => {
@@ -33,12 +63,10 @@ export function Opening({ onSeen }: { onSeen: () => void }) {
       removeEventListener('keydown', onSeen)
     }
   }, [onSeen])
-  const Scene = SCENES[turn]
+
   return (
     <main className="opening">
-      <div className="scene" aria-hidden="true">
-        <Scene />
-      </div>
+      <canvas ref={canvas} aria-hidden="true" />
       <p role="status">Opening your closet…</p>
     </main>
   )
