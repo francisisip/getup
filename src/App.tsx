@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useMemo, useState } from 'react'
 import { Home } from './components/Home'
+import { Opening } from './components/Opening'
 import { StoreContext } from './components/Pic'
 import { SignIn } from './components/SignIn'
 import { HAS_CLOUD } from './config'
@@ -45,13 +46,7 @@ export function App() {
       </main>
     )
   }
-  if (!store || !closet.items) {
-    return (
-      <main className="notice" role="status">
-        Opening your closet…
-      </main>
-    )
-  }
+  if (!store || !closet.items) return <Opening />
   return (
     <StoreContext.Provider value={store}>
       <Home closet={{ ...closet, items: closet.items }} email={session?.user.email} />
