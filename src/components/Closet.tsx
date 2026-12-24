@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { CATEGORIES } from '../config'
 import { NO_FILTER, SORTS, browse, type Filter, type Sort } from '../lib/closet'
 import { ranked } from '../lib/ranked'
+import { MISSING, TRAITS, choices, type Trait } from '../lib/traits'
 import type { Item } from '../types'
 import { Switch } from './Controls'
 import { Search } from './Icons'
@@ -9,6 +10,45 @@ import { Pic } from './Pic'
 
 const count = (n: number) =>
   n ? `Worn ${n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`}` : 'Not worn yet'
+
+const LABELS: Record<Trait, string> = { color: 'Color', design: 'Design', fabric: 'Fabric' }
+
+function TraitPick({
+  trait,
+  items,
+  value,
+  onChange,
+}: {
+  trait: Trait
+  items: Item[]
+  value: string
+  onChange: (value: string) => void
+}) {
+  const { values, tags, missing } = useMemo(() => choices(items, trait), [items, trait])
+  // A choice stays listed after switching to a type that has none, so it can be seen and undone.
+  const gone = value && value !== MISSING && !values.includes(value) && !tags.includes(value)
+  if (!values.length && !tags.length && !value) return null
+  return (
+    <label className="pick">
+      <span>{LABELS[trait]}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Any</option>
+        {gone && <option>{value}</option>}
+        {values.map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+        {tags.length > 0 && (
+          <optgroup label="Other tags">
+            {tags.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </optgroup>
+        )}
+        {(missing || value === MISSING) && <option value={MISSING}>Not filled in</option>}
+      </select>
+    </label>
+  )
+}
 
 function Piece({ item, note, onOpen }: { item: Item; note: string; onOpen: () => void }) {
   return (
@@ -37,10 +77,16 @@ export function ClosetView({
   const set = (patch: Partial<Filter>) => setFilter((f) => ({ ...f, ...patch }))
   const occasions = useMemo(() => ranked(items.flatMap((i) => i.occasions)), [items])
   const found = useMemo(() => browse(items, filter, worn), [items, filter, worn])
+  const ofType = useMemo(
+    () => (filter.type ? items.filter((i) => i.category === filter.type) : items),
+    [items, filter.type],
+  )
   const used = CATEGORIES.map((c) => ({ ...c, n: items.filter((i) => i.category === c.id).length })).filter(
     (c) => c.n > 0,
   )
-  const extra = Number(!!filter.occasion) + Number(filter.clean) + Number(filter.sort !== NO_FILTER.sort)
+  const extra =
+    [filter.occasion, filter.clean, ...TRAITS.map((t) => filter[t])].filter(Boolean).length +
+    Number(filter.sort !== NO_FILTER.sort)
 
   if (!items.length) {
     return (
@@ -89,6 +135,15 @@ export function ClosetView({
           ))}
         </div>
         <div className="more" data-open={more}>
+          {TRAITS.map((t) => (
+            <TraitPick
+              key={t}
+              trait={t}
+              items={ofType}
+              value={filter[t]}
+              onChange={(value) => set({ [t]: value })}
+            />
+          ))}
           {occasions.length > 0 && (
             <label className="pick">
               <span>Wear it for</span>
@@ -113,6 +168,15 @@ export function ClosetView({
           <Switch checked={filter.clean} onChange={(clean) => set({ clean })}>
             Hide laundry
           </Switch>
+          {extra > 0 && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => setFilter({ ...NO_FILTER, query: filter.query, type: filter.type })}
+            >
+              Clear filters
+            </button>
+          )}
         </div>
       </aside>
       {found.length ? (
