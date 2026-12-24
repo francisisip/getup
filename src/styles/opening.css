@@ -1,6 +1,6 @@
 /*
- * The screen shown while the closet loads: four pieces pop in and move about while a tailor's chalk
- * marks each one. Only transforms and opacity move, so it stays smooth while the app is busy.
+ * The screen shown while the closet loads: one of four small scenes with clothes. Only transforms and opacity
+ * move, so it stays smooth while the app is busy.
  */
 .opening {
   display: grid;
@@ -14,30 +14,33 @@
 .opening p {
   font-size: var(--text-l);
 }
-/* Everything in the scene is measured in em, so its font size sets how big it is. */
+/*
+ * Everything in a scene is in em, so its font size sets how big it is. Every arrival is over by 2.4 seconds,
+ * inside the time Opening.tsx allows. The resting styles are also the still version.
+ */
 .scene {
-  width: 35em;
+  position: relative;
+  width: 36em;
   height: 38em;
-  font-size: min(2.45vw, 1.55vh, 15px);
-  perspective: 80em;
+  font-size: min(2.4vw, 1.55vh, 15px);
+  perspective: 90em;
 }
 .scene div {
   transform-style: preserve-3d;
 }
-.scene > div {
-  position: relative;
-  height: 100%;
-  transform: rotateX(var(--lean-x, 0deg)) rotateY(var(--lean-y, 0deg));
-  transition: transform 500ms cubic-bezier(0.2, 0.7, 0.1, 1);
-}
-.garment {
+.scene .fill {
   position: absolute;
-  animation: pop-in 700ms cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  inset: 0;
 }
-.garment > div {
-  height: 100%;
+.scene .put {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
+  transform: translateZ(var(--z, 0em));
 }
-.garment svg {
+.scene svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -46,270 +49,370 @@
   fill: none;
   stroke-linejoin: round;
   stroke-linecap: round;
-  transform: translateZ(var(--z));
 }
-.garment .front {
+.scene .garment svg {
+  transform: translateZ(var(--d));
+}
+/* On-tile ink is dark in every colorway, like the clothes' own outlines should be. */
+.scene .ink {
   stroke: var(--on-tile);
   stroke-width: 3;
 }
-.garment .back {
+.scene .garment .back {
   stroke: var(--on-tile);
   stroke-width: 5;
 }
 
-/* The first piece waits a moment, so a closet that opens at once doesn't flash clothes. */
-.garment.tee {
-  left: 0.5em;
-  top: 10em;
-  width: 18em;
-  height: 18em;
-  animation-delay: 200ms;
-}
-.garment.jeans {
-  left: 20.2em;
-  top: 9.6em;
+/* 1. Hanging clothes in the closet */
+.scene .closet-door {
+  position: absolute;
+  top: 1em;
   width: 13em;
-  height: 20.4em;
-  animation-delay: 350ms;
+  height: 34em;
 }
-.garment.cap {
-  left: 8.5em;
-  top: 0.6em;
-  width: 14em;
-  height: 9.8em;
-  animation-delay: 500ms;
+.scene .closet-door.left {
+  left: 5em;
+  transform-origin: 0 0;
+  transform: rotateY(-112deg);
+  animation: open-l 0.55s cubic-bezier(0.3, 0, 0.2, 1) 0.1s backwards;
 }
-.garment.sneaker {
-  left: 7em;
-  top: 28.6em;
-  width: 14.5em;
-  height: 8.7em;
-  animation-delay: 650ms;
+.scene .closet-door.right {
+  left: 18em;
+  transform-origin: 100% 0;
+  transform: rotateY(112deg);
+  animation: open-r 0.55s cubic-bezier(0.3, 0, 0.2, 1) 0.1s backwards;
 }
-.tee > div {
-  transform-origin: 50% 8%;
-  animation: sway 3.4s ease-in-out infinite;
-}
-.jeans > div {
-  transform-origin: 50% 0;
-  animation: turn 2.8s ease-in-out infinite;
-}
-.cap > div {
-  animation: hop 1.7s ease-in-out infinite;
-}
-.sneaker > div {
-  transform-origin: 12% 95%;
-  animation: tap 1.7s ease-in-out infinite;
-}
-@keyframes pop-in {
+@keyframes open-l {
   from {
-    transform: scale(0);
+    transform: rotateY(0);
   }
 }
-@keyframes sway {
-  0%,
-  100% {
-    transform: rotateY(-27deg) rotate(-3deg);
-  }
-  50% {
-    transform: rotateY(24deg) rotate(3deg);
+@keyframes open-r {
+  from {
+    transform: rotateY(0);
   }
 }
-@keyframes turn {
-  0%,
-  100% {
-    transform: rotateY(26deg) rotate(2.5deg) scaleY(1);
+.scene .hang {
+  animation: hang 0.6s cubic-bezier(0.25, 0.8, 0.3, 1) var(--in) backwards;
+}
+.scene .swing {
+  transform-origin: 50% -2.6em;
+  animation: swing 2.6s ease-in-out var(--in) infinite;
+}
+@keyframes hang {
+  from {
+    transform: translate3d(var(--from-x), 16em, 26em) rotate(24deg) scale(0);
   }
-  25%,
-  75% {
-    transform: rotateY(0) rotate(0) scaleY(0.965);
-  }
-  50% {
-    transform: rotateY(-28deg) rotate(-2.5deg) scaleY(1);
+  55% {
+    transform: translate3d(0, -1.6em, 5em) rotate(-5deg) scale(1.05);
   }
 }
-@keyframes hop {
-  0%,
+@keyframes swing {
+  0% {
+    transform: rotate(9deg);
+  }
+  14% {
+    transform: rotate(-8deg);
+  }
+  28% {
+    transform: rotate(6deg);
+  }
+  44% {
+    transform: rotate(-4deg);
+  }
+  62% {
+    transform: rotate(3deg);
+  }
+  80% {
+    transform: rotate(-2.5deg);
+  }
   100% {
-    transform: translateY(0) rotateY(-20deg) rotate(0) scale(1.04, 0.94);
-  }
-  45% {
-    transform: translateY(-1.5em) rotateY(16deg) rotate(-7deg) scale(1);
-  }
-  85% {
-    transform: translateY(0) rotateY(-18deg) rotate(0) scale(1);
+    transform: rotate(9deg);
   }
 }
-@keyframes tap {
-  0%,
-  55%,
-  100% {
-    transform: rotateY(20deg) rotate(0);
+.scene .toss {
+  animation: toss 0.55s cubic-bezier(0.3, 0.7, 0.4, 1) var(--in) backwards;
+}
+@keyframes toss {
+  from {
+    transform: translate3d(var(--from-x), 12em, 24em) rotate(-200deg) scale(0);
   }
-  22% {
-    transform: rotateY(12deg) rotate(-13deg);
-  }
-  36% {
-    transform: rotateY(18deg) rotate(1deg);
-  }
-  46% {
-    transform: rotateY(18deg) rotate(-5deg);
+  70% {
+    transform: translate3d(0, -2.4em, 2em) rotate(8deg);
   }
 }
 
-/* The chalk drags each outline from its top left corner. They share one clock, so change them together. */
-.outlined,
-.tailors-chalk {
+.scene .closet-back {
+  transform: translateZ(-2.6em);
+}
+.scene .hanger {
+  top: -3.1em;
+  height: 8em;
+  transform: translateZ(-0.9em);
+}
+
+/* 2. Wash day */
+.scene .washer {
+  animation: rumble 0.32s linear 1.1s infinite;
+}
+@keyframes rumble {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0);
+  }
+  25% {
+    transform: translate(-0.16em, 0.08em) rotate(-0.5deg);
+  }
+  75% {
+    transform: translate(0.16em, -0.12em) rotate(0.5deg);
+  }
+}
+.scene .drum {
   position: absolute;
+  left: 8.4em;
+  top: 12em;
+  width: 19.2em;
+  height: 19.2em;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #27405c;
 }
-.outlined {
-  border: 2px dashed var(--mark);
-  transform-origin: 0 0;
+.scene .drum,
+.scene .drum * {
+  transform-style: flat;
 }
-.outlined.tee {
-  left: 0;
-  top: 9.5em;
-  width: 19em;
-  height: 18.4em;
-  animation: outline-tee 6.5s ease-in-out 1.1s infinite both;
+.scene .tumble {
+  animation:
+    spin 1.5s linear infinite,
+    load-in 0.25s ease-out 0.5s backwards;
 }
-.outlined.jeans {
-  left: 19.7em;
+@keyframes load-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.scene .tumble .put {
+  transform: rotate(var(--turn));
+}
+.scene .water {
+  position: absolute;
+  left: -20%;
+  width: 140%;
+  top: 62%;
+  height: 60%;
+  background: #6db7e8;
+  opacity: 0.62;
+  border-radius: 42% 46% 0 0;
+  animation: slosh 1s ease-in-out infinite alternate;
+}
+@keyframes slosh {
+  from {
+    transform: translateX(-6%) rotate(-5deg);
+  }
+  to {
+    transform: translateX(6%) rotate(5deg);
+  }
+}
+.scene .washer-door {
+  position: absolute;
+  left: 6.6em;
+  top: 10.2em;
+  width: 22.8em;
+  height: 22.8em;
+  transform-origin: 0 50%;
+  transform: translateZ(0.2em);
+  animation: shut 0.4s cubic-bezier(0.4, 0, 0.6, 1) 0.75s backwards;
+}
+@keyframes shut {
+  from {
+    transform: translateZ(0.2em) rotateY(-125deg);
+  }
+}
+.scene .dive {
+  animation: dive 0.55s cubic-bezier(0.5, 0, 0.7, 1) var(--in) both;
+}
+@keyframes dive {
+  from {
+    transform: translate3d(var(--from-x), var(--from-y), 14em) rotate(-60deg) scale(0);
+  }
+  45% {
+    transform: translate3d(calc(var(--from-x) * 0.4), calc(var(--from-y) - 6em), 10em) rotate(20deg) scale(1);
+  }
+  99% {
+    transform: translate3d(0, 0, 1em) rotate(160deg) scale(0.35);
+  }
+  to {
+    transform: scale(0);
+  }
+}
+.scene .bubble {
+  position: absolute;
+  left: var(--x);
   top: 9em;
-  width: 14.2em;
-  height: 21.6em;
-  animation: outline-jeans 6.5s ease-in-out 1.1s infinite both;
+  width: var(--w);
+  height: var(--w);
+  border-radius: 50%;
+  border: 0.22em solid #6db7e8;
+  background: #dff1fc;
+  animation: bubble-up 2s ease-out var(--in) infinite backwards;
 }
-.outlined.cap {
-  left: 8em;
-  top: -1em;
-  width: 15em;
-  height: 10em;
-  animation: outline-cap 6.5s ease-in-out 1.1s infinite both;
-}
-.outlined.sneaker {
-  left: 6.5em;
-  top: 28.4em;
-  width: 15.5em;
-  height: 9.4em;
-  animation: outline-sneaker 6.5s ease-in-out 1.1s infinite both;
-}
-.tailors-chalk {
-  left: 0;
-  top: 0;
-  width: 3.4em;
-  height: 3.4em;
-  overflow: visible;
-  fill: #fffdf6;
-  stroke: var(--mark);
-  stroke-width: 3;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  animation: chalk 6.5s ease-in-out 1.1s infinite both;
-}
-@keyframes outline-tee {
-  0%,
-  4.6% {
-    transform: translateZ(3em) scale(0);
+@keyframes bubble-up {
+  from {
+    transform: translateY(3em) scale(0);
+  }
+  25% {
+    transform: translate(0.5em, -1em) scale(1);
     opacity: 1;
   }
-  15.4%,
-  87.7% {
-    transform: translateZ(3em) scale(1);
-    opacity: 1;
-  }
-  93.8%,
-  100% {
-    transform: translateZ(3em) scale(1);
+  to {
+    transform: translate(var(--drift), -12em) scale(1);
     opacity: 0;
   }
 }
-@keyframes outline-jeans {
-  0%,
-  21.5% {
-    transform: translateZ(3em) scale(0);
-    opacity: 1;
-  }
-  32.3%,
-  87.7% {
-    transform: translateZ(3em) scale(1);
-    opacity: 1;
-  }
-  93.8%,
-  100% {
-    transform: translateZ(3em) scale(1);
-    opacity: 0;
+.scene .dial {
+  position: absolute;
+  left: 23.6em;
+  top: 5em;
+  width: 3.2em;
+  height: 3.2em;
+  animation: spin 3s steps(8) infinite;
+}
+
+/* 3. The clothesline */
+.scene .along-line {
+  animation: pull 1.5s cubic-bezier(0.15, 0.75, 0.25, 1) 0.1s backwards;
+}
+@keyframes pull {
+  from {
+    transform: translateX(44em);
   }
 }
-@keyframes outline-cap {
-  0%,
-  38.5% {
-    transform: translateZ(3em) scale(0);
-    opacity: 1;
-  }
-  47.7%,
-  87.7% {
-    transform: translateZ(3em) scale(1);
-    opacity: 1;
-  }
-  93.8%,
-  100% {
-    transform: translateZ(3em) scale(1);
-    opacity: 0;
-  }
+.scene .lean {
+  transform-origin: 50% -0.6em;
+  animation: lean 1.9s ease-out 0.1s backwards;
 }
-@keyframes outline-sneaker {
-  0%,
-  53.8% {
-    transform: translateZ(3em) scale(0);
-    opacity: 1;
-  }
-  63%,
-  87.7% {
-    transform: translateZ(3em) scale(1);
-    opacity: 1;
-  }
-  93.8%,
-  100% {
-    transform: translateZ(3em) scale(1);
-    opacity: 0;
-  }
-}
-@keyframes chalk {
+@keyframes lean {
   0% {
-    transform: translate3d(-9em, 4em, 3.2em);
-    opacity: 0;
+    transform: rotate(-24deg);
   }
-  4.6% {
-    transform: translate3d(0, 9.5em, 3.2em);
-    opacity: 1;
+  55% {
+    transform: rotate(-14deg);
   }
-  15.4% {
-    transform: translate3d(19em, 27.9em, 3.2em);
+  72% {
+    transform: rotate(13deg);
   }
-  21.5% {
-    transform: translate3d(19.7em, 9em, 3.2em);
+  86% {
+    transform: rotate(-6deg);
   }
-  32.3% {
-    transform: translate3d(33.9em, 30.6em, 3.2em);
+}
+.scene .blow {
+  transform-origin: 50% 0;
+  animation: blow 2.3s ease-in-out var(--in) infinite alternate;
+}
+@keyframes blow {
+  from {
+    transform: rotate(-3deg) skewX(3deg) rotateY(-16deg);
   }
-  38.5% {
-    transform: translate3d(8em, -1em, 3.2em);
+  40% {
+    transform: rotate(7deg) skewX(-7deg) rotateY(14deg);
   }
-  47.7% {
-    transform: translate3d(23em, 9em, 3.2em);
+  65% {
+    transform: rotate(4deg) skewX(-3deg) rotateY(4deg) scaleY(0.97);
   }
-  53.8% {
-    transform: translate3d(6.5em, 28.4em, 3.2em);
+  to {
+    transform: rotate(10deg) skewX(-9deg) rotateY(24deg);
   }
-  63% {
-    transform: translate3d(22em, 37.8em, 3.2em);
-    opacity: 1;
+}
+.scene .clouds {
+  animation: drift 9s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-2em);
   }
-  72%,
+  to {
+    transform: translateX(3em);
+  }
+}
+
+.scene .peg {
+  top: -1.7em;
+  width: 1.3em;
+  height: 2.6em;
+  transform: translateZ(1.1em);
+}
+.scene .rope {
+  stroke: var(--ink);
+  stroke-width: 4;
+}
+
+/* 4. Getting dressed */
+.scene .other-foot {
+  transform: scaleX(-1);
+}
+.scene .twirl {
+  transform-origin: 50% 50%;
+  animation: twirl 0.95s cubic-bezier(0.45, 0, 0.2, 1) 1.4s backwards;
+}
+@keyframes twirl {
+  from {
+    transform: rotateY(0);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+.scene .groove {
+  transform-origin: 50% 100%;
+  animation: groove 1.2s ease-in-out infinite;
+}
+@keyframes groove {
+  0%,
   100% {
-    transform: translate3d(38em, 31em, 3.2em);
-    opacity: 0;
+    transform: rotate(-3deg) rotateY(-14deg);
+  }
+  50% {
+    transform: rotate(3deg) rotateY(14deg);
+  }
+}
+.scene .drop {
+  animation: drop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) var(--in) backwards;
+}
+@keyframes drop {
+  from {
+    transform: translate(var(--from-x, 0), var(--from-y, 0)) rotate(var(--turn)) scale(0);
+  }
+}
+.scene .beat {
+  transform-origin: 50% 100%;
+  animation: beat 0.6s ease-in-out var(--late, 0s) infinite;
+}
+@keyframes beat {
+  0%,
+  100% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+  50% {
+    transform: translateY(var(--up)) scale(0.99, 1.02);
+  }
+}
+.scene .step {
+  transform-origin: 15% 95%;
+  animation: step 1.2s ease-in-out var(--late, 0s) infinite;
+}
+@keyframes step {
+  0%,
+  50%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: translateY(-0.5em) rotate(-16deg);
   }
 }
 
@@ -317,19 +420,11 @@
   .scene * {
     animation: none !important;
   }
-  .scene > div {
-    transform: none;
-  }
-  .tee > div,
-  .cap > div {
-    transform: rotateY(-20deg);
-  }
-  .jeans > div,
-  .sneaker > div {
-    transform: rotateY(20deg);
-  }
-  .outlined,
-  .tailors-chalk {
+  .scene .dive,
+  .scene .bubble {
     display: none;
+  }
+  .scene .groove {
+    transform: rotateY(-16deg);
   }
 }
