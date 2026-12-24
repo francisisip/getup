@@ -3,14 +3,23 @@
 }
 .month {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   margin-bottom: var(--s3);
+}
+/* On phones the note gets its own line, so the arrows stay put from month to month. */
+.month-title {
+  display: contents;
 }
 .month h2 {
   order: -1;
   flex: 1;
 }
-.month .icon:last-child {
+.month .hint {
+  order: 1;
+  flex: 1 0 100%;
+}
+.month-title + .icon {
   margin-right: -10px;
 }
 .days {
@@ -81,6 +90,18 @@
   width: 140px;
 }
 @media (min-width: 800px) {
+  .month-title {
+    order: -1;
+    flex: 1;
+    display: flex;
+    align-items: baseline;
+    gap: var(--s4);
+  }
+  .month h2,
+  .month .hint {
+    order: 0;
+    flex: none;
+  }
   .days {
     gap: 4px;
     margin-inline: 0;
@@ -88,7 +109,7 @@
   .day {
     /* Sized by the screen's height, so five weeks fit however wide the window is. */
     aspect-ratio: auto;
-    height: max(128px, (100dvh - 280px) / 5);
+    height: max(128px, (100dvh - 250px) / 5);
   }
   .day .flat {
     position: absolute;

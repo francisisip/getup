@@ -128,7 +128,16 @@ export function CalendarView({
         <button type="button" className="icon" aria-label="Previous month" onClick={() => turn(-1)}>
           <Back />
         </button>
-        <h2 aria-live="polite">{month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
+        <div className="month-title">
+          <h2 aria-live="polite">
+            {month.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+          </h2>
+          <p className="hint">
+            {count
+              ? `${count} ${count === 1 ? 'day' : 'days'} logged this month.`
+              : 'Tap a day to log what you wore, or to plan ahead.'}
+          </p>
+        </div>
         <button type="button" className="icon" aria-label="Next month" onClick={() => turn(1)}>
           <Next />
         </button>
@@ -159,11 +168,6 @@ export function CalendarView({
           )
         })}
       </div>
-      <p className="hint">
-        {count
-          ? `${count} ${count === 1 ? 'day' : 'days'} logged this month.`
-          : 'Tap a day to log what you wore, or to plan ahead.'}
-      </p>
       {open && (
         <DaySheet
           key={open}
