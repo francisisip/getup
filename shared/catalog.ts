@@ -16,3 +16,23 @@ export const CATEGORY_IDS: readonly CategoryId[] = CATEGORIES.map((c) => c.id)
 
 /** Starting suggestions. People can type their own as well. */
 export const OCCASIONS = ['Everyday', 'Office', 'Date', 'Going out', 'Formal', 'Workout', 'Travel']
+
+/** Design details worth filtering by. They are saved as tags, so people can add their own next to them. */
+export const DESIGN_DETAILS = [
+  'ruffled',
+  'lace',
+  'pleated',
+  'embroidered',
+  'puff sleeve',
+  'off shoulder',
+  'halter',
+  'button-down',
+  'collared',
+  'wrap',
+  'backless',
+  'ribbed',
+  'sheer',
+  'cropped',
+  'bow',
+  'slit',
+]

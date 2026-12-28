@@ -1,6 +1,7 @@
 import { CATEGORIES, type CategoryId } from '../config'
 import type { Item, Wear } from '../types'
 import { today } from './outfit'
+import { TRAITS, hasTrait, type Trait } from './traits'
 
 export const SORTS = [
   { id: 'type', label: 'By type' },
@@ -10,7 +11,7 @@ export const SORTS = [
 ] as const
 export type Sort = (typeof SORTS)[number]['id']
 
-export interface Filter {
+export interface Filter extends Record<Trait, string> {
   query: string
   type: CategoryId | ''
   occasion: string
@@ -18,7 +19,16 @@ export interface Filter {
   clean: boolean
   sort: Sort
 }
-export const NO_FILTER: Filter = { query: '', type: '', occasion: '', clean: false, sort: 'type' }
+export const NO_FILTER: Filter = {
+  query: '',
+  type: '',
+  occasion: '',
+  color: '',
+  design: '',
+  fabric: '',
+  clean: false,
+  sort: 'type',
+}
 
 const words = (i: Item) =>
   [i.name, i.brand, i.pattern, i.material, i.notes, i.category, ...i.colors, ...i.tags, ...i.occasions]
@@ -43,6 +53,7 @@ export function browse(items: Item[], f: Filter, worn: Map<string, number>): Ite
   const found = items.filter((i) => {
     if (f.type && i.category !== f.type) return false
     if (f.occasion && !i.occasions.includes(f.occasion)) return false
+    if (TRAITS.some((t) => f[t] && !hasTrait(i, t, f[t]))) return false
     if (f.clean && i.in_laundry) return false
     const all = words(i)
     return asked.every((w) => all.includes(w))

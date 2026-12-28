@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { NO_FILTER, browse, timesWorn } from '../src/lib/closet'
 import { dayOf } from '../src/lib/outfit'
+import { MISSING, choices } from '../src/lib/traits'
 import { EMPTY, type Item, type Wear } from '../src/types'
 
 const item = (id: string, more: Partial<Item> = {}): Item => ({
@@ -35,6 +36,27 @@ test('filters work together', () => {
   expect(ids({ occasion: 'Everyday' })).toEqual(['tee', 'jeans'])
   expect(ids({ occasion: 'Everyday', clean: true })).toEqual(['jeans'])
   expect(ids({ type: 'hat', occasion: 'Everyday' })).toEqual([])
+})
+test('filters by color, design and fabric', () => {
+  const pieces = [
+    item('Blouse', { colors: ['Light blue'], material: 'Cotton blend', tags: ['ruffles', 'boxy'] }),
+    item('Navy frilly linen top'),
+    item('Lace-up boots', { colors: ['Oxblood', 'Neon'], material: 'raffia', pattern: 'plain' }),
+    item('Thing'),
+  ]
+  const found = (f: Partial<typeof NO_FILTER>) =>
+    browse(pieces, { ...NO_FILTER, ...f }, new Map()).map((i) => pieces.indexOf(i))
+  expect(found({ color: 'Blue' })).toEqual([0, 1])
+  expect(found({ color: 'Neon' })).toEqual([2])
+  expect(found({ design: 'Ruffled' })).toEqual([0, 1])
+  expect(found({ design: 'Lace' })).toEqual([])
+  expect(found({ design: 'Boxy' })).toEqual([0])
+  expect(found({ fabric: 'Linen' })).toEqual([1])
+  expect(found({ fabric: 'Raffia' })).toEqual([2])
+  expect(found({ design: 'Ruffled', fabric: 'Cotton' })).toEqual([0])
+  expect(found({ fabric: MISSING })).toEqual([3])
+  expect(choices(pieces, 'color')).toEqual({ values: ['Blue', 'Red', 'Neon'], tags: [], missing: true })
+  expect(choices(pieces, 'design')).toEqual({ values: ['Ruffled', 'Plain'], tags: ['Boxy'], missing: true })
 })
 test('sorting by wear counts days, not outfits, and leaves out plans', () => {
   const wear = (day: string, ...on: string[]) =>

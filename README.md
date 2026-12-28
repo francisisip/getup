@@ -2,8 +2,8 @@
 
 A personal digital closet that runs in the browser, made for iPhone and desktop.
 
-- **Closet:** photograph a piece and it is cut out, ironed by AI, named and tagged. Browse by type, occasion,
-  or how often you wear it.
+- **Closet:** photograph a piece and it is cut out, ironed by AI, named and tagged. Browse by type, color,
+  design, fabric, occasion, or how often you wear it.
 - **Outfits:** lay pieces out by hand, shuffle, or ask the stylist. See the result on a mannequin.
 - **Calendar:** log what you wore and plan ahead.
 
