@@ -1,60 +1,45 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { drawScene, putAway, RESTING, SCENE_COUNT } from '../opening/scenes'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { fontReady, openSwatchBook } from '../opening/swatchBook'
 
-const KEY = 'closet:opening'
-
-/** The animation whose turn it is. The next opening gets the one after it. */
-function takeTurn() {
-  try {
-    const turn = Number(localStorage.getItem(KEY)) % SCENE_COUNT || 0
-    localStorage.setItem(KEY, String((turn + 1) % SCENE_COUNT))
-    return turn
-  } catch {
-    return Math.floor(Math.random() * SCENE_COUNT)
-  }
-}
+/** Long enough for the name to arrive and for one swatch to slide over another. */
+const SHOWN_FOR = 2600
+const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
  * Shown while the closet loads. `onSeen` is called once the animation has had its time, or sooner after a
  * tap or a key. With reduced motion there is nothing to wait for, so it is called right away.
  */
 export function Opening({ onSeen }: { onSeen: () => void }) {
-  const [turn] = useState(takeTurn)
   const canvas = useRef<HTMLCanvasElement>(null)
 
   // A layout effect, so that drawing stops in the same moment the canvas goes away.
   useLayoutEffect(() => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    /** A drawing that fails only leaves the words, and never stops the closet from opening. */
-    const draw = (seconds: number) => {
-      try {
-        drawScene(canvas.current!, turn, seconds)
-        return true
-      } catch (error) {
-        console.error(error)
-        return false
-      }
-    }
-    let began = 0
     let frame = 0
-    const next = (now: number) => {
-      began ||= now
-      if (draw((now - began) / 1000)) frame = requestAnimationFrame(next)
-    }
-    // Drawing the end first gets every garment shaded before anything moves.
-    if (draw(RESTING) && !still) {
-      draw(0)
+    let began = 0
+    let gone = false
+    const start = () => {
+      if (gone) return
+      const draw = openSwatchBook(canvas.current!)
+      if (isStill()) return draw(1)
+      const next = (now: number) => {
+        began ||= now
+        draw((now - began) / 1000)
+        frame = requestAnimationFrame(next)
+      }
       frame = requestAnimationFrame(next)
     }
+    // Without the font the name is drawn in another one.
+    fontReady()
+      .catch(() => {})
+      .then(start)
     return () => {
+      gone = true
       cancelAnimationFrame(frame)
-      putAway()
     }
-  }, [turn])
+  }, [])
 
   useEffect(() => {
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const timer = setTimeout(onSeen, still ? 0 : RESTING * 1000)
+    const timer = setTimeout(onSeen, isStill() ? 0 : SHOWN_FOR)
     addEventListener('click', onSeen)
     addEventListener('keydown', onSeen)
     return () => {
